@@ -36,7 +36,7 @@ export interface Isler {
   /** Dişler, diş eti, damak; dudağın ve sırtın tabloları. */ agiz: [{ kisi: Kisi; kafa: AgizKafa }, { agiz: Omit<Agiz, 'yay'>; on: AgizOn }];
   /** Yumuşak dokunun ağı (~5 sn): yüz onu beklemez. */ fizik: [Kafa, Kurulum];
   /** Göz kapağının 58'deki kayıtları, göz başına bir iş (~2 sn; eskiden sahne işçisini her açılışta durduruyordu). */ kapak: [{ kafa: Pick<Kafa, 'konum' | 'ucgen' | 'asil' | 'egri' | 'goz'>; yan: Yan }, Kurgu];
-  /** Yaş kaydırıcısının farkları (~16 işlemci-sn, yüzden sonra). */ yas: [null, YasHazir];
+  /** Yaş kaydırıcısının farkları (~16 işlemci-sn, yüzden sonra). */ yas: [Kisi, YasHazir];
   /** Göz kapağının sık örgüsü (~1,3 sn, yüzden sonra; yalnız çok yakında çizilir). */ yama: [Pick<Kafa, 'konum' | 'ucgen' | 'asil' | 'maske' | 'egri' | 'goz' | 'nokta' | 'bolge' | 'uv'>, Yama];
   /** Arkadan gelen bir hattın metni (~0,1 sn; çizen işçide yüzü o kadar donduruyordu). */ metin: [MetinIs, string];
   /** M: baş duruşu (satırlar). */
@@ -58,7 +58,7 @@ const TABLO: { [A in IsAdi]: (v: Isler[A][0]) => Isler[A][1] } = {
   agiz({ kisi, kafa }) { const { yay: _, ...a } = agizKur(kisi); return { agiz: a, on: agizOnden(kafa) }; }, // `yay` işlev taşır, iletiyle geçmez; çizime gerekmiyor
   genc: (v) => gencIs(v),
   kapak: ({ kafa, yan }) => kurguTek(kafa as Kafa, yan),
-  yas: () => yasHazirla(),
+  yas: (kisi) => yasHazirla(kisi),
   yama(kafa) { const Y = yamaKur(kafa as Kafa); return { ...Y, uv: yamaUv(Y, kafa) }; },
   metin: (v) => metinYap(v),
   fizik: (kafa) => tersiSustur(fizikHazirla(kafa)),

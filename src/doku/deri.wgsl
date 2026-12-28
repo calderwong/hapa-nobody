@@ -2,7 +2,7 @@
 // uv: şablon UV'si; fpx, fpy: d(uv)/d(piksel x), d(uv)/d(piksel y); gerinim: (εuu, εvv, εuv), Green, dinlenmeye göre.
 struct DeriAyar { mm: f32, hucre: f32, c: f32, tohum: u32, ikincil: f32, alfa0: f32, /** T1, T3 tekseli (mm) */ t1: f32, t3: f32,
   /** YAŞ, 58'e göre çarpan (haritalar yaştan bağımsız pişer): kırışık (75'e göre), çizgi derinliği, yönlülük, gözenek uzaması */ y1: vec4f, /** gözenek, yağ, koyu kıl, leke eşiği */ y2: vec4f, /** damar, melanin, kan, oksijen */ y3: vec4f, /** deneme, bütün yüzde çarpan: ayna payı, pürüz, kabartı, gözenek */ den: vec4f,
-  /** YAŞ BOYASI (yasboya.ts): 58'den farklı mı, yaş / 100, renk ayrıntısının gücü, kabartının gücü */ yas: vec4f, /** ağırlıklar: 8, 24, 58, 90 */ agr: vec4f, /** yaşın kendi pişmiş katmanı (yaskatman.ts): hazır pay 8, 24, 90; w: okunacak mı */ hz: vec4f }
+  /** YAŞ BOYASI (yasboya.ts): 58'den farklı mı, yaş / 100, renk ayrıntısının gücü, kabartının gücü */ yas: vec4f, /** ağırlıklar: 8, 24, 58, 90 */ agr: vec4f, /** yaşın kendi pişmiş katmanı (yaskatman.ts): hazır pay 8, 24, 90; w: okunacak mı */ hz: vec4f, kimlik: vec4f }
 struct Deri {
   /** yüzeyde u ve v doğrultusunda gerçek eğim (mm/mm; T = Pu/|Pu|, B = Pv/|Pv|) */ egim: vec2f, /** mm, dinlenmiş yüzeye göre */ yukseklik: f32,
   /** 0–1: gözenek / çizgi içinin gördüğü açıklık (ortam ışığı ve saçılan ışık çarpanı) */ oyuk: f32,
@@ -268,6 +268,9 @@ let w = cbn * (1.0 - l) * duz * P7.w * cdy * max(kbGozPay(ha), GOZTAB * dA.agr.w
   if (dA.agr.y > 0.0) { o = gencGoz(o, uv, A, Ai, fp, em); } // 24: aynı bölgenin 24'lüğü (goz/genc.wgsl)
   if (dA.agr.w > 0.0) { o = yasliGoz(o, uv, A, Ai, fp, em); } // 90: göz çevresinin tek sahibi (goz/yasli.wgsl)
   if (kpPay > 0.0 && dA.agr.z < 1.0) { let d = max(kpYer.y, 0.0) / mix(0.40, 0.70, smoothstep(-2.0, 9.0, kpYer.x)); let q = kpPay * (1.0 - 0.7 * smoothstep(0.30, 0.80, kpKap)) * smoothstep(-11.0, -5.0, kpYer.x) * smoothstep(16.5, 14.0, kpYer.x) * mix(0.35, 1.0, smoothstep(-3.0, 7.0, kpYer.x)) * exp(-0.5 * d * d) * dot(dA.agr, vec4f(0.50, 0.24, 0.0, 0.42) /* 24: koyuluğu sık tellerin kendisi verir, boya siyah kalem gibi kalıyordu (L* 9–18, hedef 22–29) */); o.oyuk *= exp(-q); o.melanin *= 1.0 + 0.9 * q; o.parlak *= 1.0 - 0.5 * q; } if (abs(kpPay) > 0.0) { kapakIsik(&o, fp); if (kpKap > 0.02) { kapaliIsik(&o, fp); } } // üst kirpik dibi: evden bakışta sürekli koyu çizgi, dışa doğru kalınlaşır (hedefte gözün dış yarısında 1,6–2,8 mm, bizde 1,2–2,3; S6). 58'de yok
+  // Apply the identity tint after the age-specific absolute portrait maps.
+  o.melanin *= dA.kimlik.x;
+  o.kan *= dA.kimlik.y;
   return cocukTen(dyCocuk(dyDeri(koDeri(kiDeri(o, uv), uv, fp), uv, fp, fpu, 1.0 - dudakta), uv, fp, fpu, 1.0 - dudakta, 1.0 - max(kwG, saturate(select(0.0, c3.x, cev)))), uv, fp, 1.0 - dudakta); // kulak ve önü (kulakiz.wgsl), 24 ve 58'in dış yanağı (disyanak.wgsl); başka yerde aynen döner
 }
 // Pikselle süzülmüş iki boyutlu Gauss çukuru: x = payı (tepe 1), yz = -d/dx (kapalı formül: kovaryanslar toplanır).

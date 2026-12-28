@@ -1,5 +1,6 @@
 /** Şablon kafa: `kafaKur(kisi)`. Kafes tablosu → üç kez (Catmull-Clark, `yontu` yüzeyine izdüşüm) → hedef adamın yer değiştirmesi (`hedef.ts`: portrelere oturtulmuş biçim), yaş → nitelikler. */
 import { type Kafa, type Maske, type V3 } from '../sozlesme/kafa.ts';
+import { addField, hasShape, shapeField } from '../identity/shape.ts';
 import type { Kisi } from '../sozlesme/kisi.ts';
 import { alanKur, tabanVer } from '../yontu/alan.ts';
 import { CEVRE, kafesKur, normaller, type Kafes } from './ag.ts';
@@ -18,7 +19,7 @@ import { TABAN } from './taban_tablo.ts';
 import { tabloKonum, tabloUv } from './tablo.ts';
 import { gozKay, yalinFark, yasAg, yasFark, yasKat, type YasAg } from '../yas/bicim.ts';
 import { yasDuzle } from '../yas/duzle.ts';
-import { ADAM_YAS, agirlik, ANAHTAR, SIRA } from '../yas/yas.ts';
+import { ADAM_YAS, agirlik, ANAHTAR, SIRA, karis, SAYI } from '../yas/yas.ts';
 import { GOZ_R, egri as ara_, gozYuzey } from './yuzey.ts';
 
 tabanVer(() => tabanOku(baytlar(TABAN))); // 0,45 sn'lik taban hesabı yerine
@@ -33,13 +34,29 @@ export interface Temel { sabit: Omit<KafaEk, 'konum'>; kur: (yas: number, ham?: 
  * `S`: darbesiz, bakışımlı konum (mm, asıl köşeler). Seçeneksiz çağrıda temel bir kez kurulur; sonraki yaşlar yalnız konumu hesaplar (diziler ortak, değiştirme).
  */
 export function kafaKur(kisi?: Kisi, sec: Secenek = {}): KafaEk {
-  const b = Object.keys(sec).length ? temelKur(sec) : (temel ??= temelKur()), t = performance.now(), yas = kisi?.yas ?? ADAM_YAS, konum = konumKur(b, yas); b.sabit.olay.yas = Math.round(performance.now() - t); if (yas === ADAM_YAS) return { ...b.sabit, konum }; const [L, R] = b.goz(yas).map((m) => ({ merkez: m.map((v) => v / 1000) as V3, yaricap: GOZ_R / 1000 })); return { ...b.sabit, konum, goz: { L, R } };
+  const b = Object.keys(sec).length ? temelKur(sec) : (temel ??= temelKur()), t = performance.now(), yas = kisi?.yas ?? ADAM_YAS, konum = konumKur(b, yas);
+  if (hasShape(kisi?.shape)) {
+    const rest = yas === ADAM_YAS ? konum : konumKur(b, ADAM_YAS);
+    addField(konum, shapeField(rest, kisi.shape), karis(agirlik(yas), SAYI.boy));
+  }
+  b.sabit.olay.yas = Math.round(performance.now() - t); if (yas === ADAM_YAS) return { ...b.sabit, konum }; const [L, R] = b.goz(yas).map((m) => ({ merkez: m.map((v) => v / 1000) as V3, yaricap: GOZ_R / 1000 })); return { ...b.sabit, konum, goz: { L, R } };
 }
 let temel: Temel | undefined;
 /** Yaş kaydırıcısı: yalnız köşe yerleri (m, çizim sırası). */
 export const yasKonum = (yas: number): Float32Array => konumKur((temel ??= temelKur()), yas);
 /** Kartın yaş alanı: 8, 24 ve 90'nın 58'den farkı (m, çizim sırası, art arda xyz). `yasKonum(y)` = 58 + Σ ağırlık · fark. Kare dışında, ~0,15 sn. */
-export function yasAlan(): Float32Array<ArrayBuffer> { const b = (temel ??= temelKur()), a = b.asil, n = 3 * a.length, o = new Float32Array(3 * n); b.fark().forEach((f, s) => { for (let i = 0, j = s * n; i < a.length; i++, j += 3) { const v = 3 * a[i]; o[j] = f[v] / 1000; o[j + 1] = f[v + 1] / 1000; o[j + 2] = f[v + 2] / 1000; } }); return o; }
+export function yasAlan(kisi?: Kisi): Float32Array<ArrayBuffer> { const b = (temel ??= temelKur()), a = b.asil, n = 3 * a.length, o = new Float32Array(3 * n); b.fark().forEach((f, s) => { for (let i = 0, j = s * n; i < a.length; i++, j += 3) { const v = 3 * a[i]; o[j] = f[v] / 1000; o[j + 1] = f[v + 1] / 1000; o[j + 2] = f[v + 2] / 1000; } });
+  // At a key age the GPU adds this delta to the *already shaped* base.
+  // Correct only for the age's size change. Otherwise the edit would be doubled.
+  if (hasShape(kisi?.shape)) {
+    const field = shapeField(konumKur(b, ADAM_YAS), kisi.shape);
+    SIRA.forEach((anchor, j) => {
+      const correction = SAYI.boy[anchor] - 1;
+      if (correction) addField(o.subarray(n * j, n * (j + 1)), field, correction);
+    });
+  }
+  return o;
+}
 /** O yaşın göz küresi merkezleri, m. */
 export const yasGozler = (yas: number): [V3, V3] => (temel ??= temelKur()).goz(yas).map((m) => m.map((v) => v / 1000)) as [V3, V3];
 function konumKur(b: Temel, yas: number) { const Y = b.kur(yas), a = b.asil, o = new Float32Array(3 * a.length); for (let i = 0, j = 0; i < a.length; i++, j += 3) { const v = 3 * a[i]; o[j] = Y[v] / 1000; o[j + 1] = Y[v + 1] / 1000; o[j + 2] = Y[v + 2] / 1000; } return o; }

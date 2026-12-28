@@ -24,6 +24,9 @@ const oku = async <T>(k: string): Promise<T | undefined> => { if (!(await anahta
 /** Yazıldı mı; yer yoksa, depo kapalıysa sessizce hayır. */ const koy = async (k: string, v: unknown): Promise<boolean> => { const d = await ac(); return !!d && new Promise((r) => { try { const t = d.transaction(ODA, 'readwrite', { durability: 'relaxed' }); t.oncomplete = () => r(true); t.onabort = t.onerror = () => r(false); t.objectStore(ODA).put(v, k); } catch { r(false); } }); };
 /** Sonuç depodaysa oradan, değilse `hesap()`; hesaplanan, çağıran tamponları devretmeden önce depoya kopyalanır. `sonra` verilirse hemen yazılmaz: kopyası alınır, yazma işi ona verilir (dönüşü: yazıldı mı). */
 export async function onbellekli<T>(surum: string, ad: string, girdi: unknown, hesap: () => T, sonra?: (yaz: () => Promise<boolean>) => void): Promise<{ v: T; okundu: boolean }> {
+  // A custom face is a transient session: never read or enqueue the large
+  // startup records, and leave the original person's warm cache intact.
+  if (!surum) return { v: hesap(), okundu: false };
   const k = `${surum}/${ad}/${ozetle(girdi)}`, e = await oku<T>(k); if (e !== undefined) return { v: e, okundu: true };
   const v = hesap(); if ((await enCok(ac(), 0, undefined as IDBDatabase | null | undefined)) === null) return { v, okundu: false }; /* depo kapalı: kopya alma */ if (!sonra) { void koy(k, v); return { v, okundu: false }; }
   try { let kopya: T | null = structuredClone(v); sonra(() => { const q = kopya; kopya = null; return koy(k, q); }); } catch { /* bellek yok: bu iş saklanmaz */ } return { v, okundu: false };
