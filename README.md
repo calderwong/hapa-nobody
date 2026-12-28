@@ -1,3 +1,13 @@
+# Hapa Nobody
+
+[Hapa source](https://github.com/calderwong/hapa-nobody) · **Adapted** from [Nobody by Ediz Ege Mercan](https://github.com/EddizEge/nobody) · [Attribution](NOTICE.md) · [Work record](.hapa/board.json)
+
+This fork explores repeatable fictional face variants and reference views. The original measurements,
+rendering techniques and hardware reports below are from the upstream project. Its portrait-fitting
+tools were never part of this repository.
+
+---
+
 ![The same man at 8, 24, 58 and 90, side by side, looking straight at you from a dark background.](docs/ages.jpg)
 
 # Nobody

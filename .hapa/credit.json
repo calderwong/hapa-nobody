@@ -1,0 +1,19 @@
+{
+  "schema": "hapa.credit/1",
+  "name": "Hapa Nobody",
+  "what": "An adaptation of Nobody for repeatable face and reference authoring.",
+  "shelf": "prototype",
+  "license": "MIT",
+  "link": "https://github.com/calderwong/hapa-nobody",
+  "holds": [{"name":"Ediz Ege Mercan","what":"Upstream Nobody"}],
+  "made": [
+    {"who":"Ediz Ege Mercan","did":"Directed the original Nobody","shows":"README.md"},
+    {"who":"Claude Opus 5.6","did":"Wrote the original renderer as credited upstream","shows":"README.md"},
+    {"who":"Calder Wong","did":"Directed the Hapa adaptation","shows":"NOB-1"},
+    {"who":"Codex","did":"Implemented the Hapa adaptation","shows":"NOB-1"}
+  ],
+  "contains": [{"name":"Nobody","by":"Ediz Ege Mercan","license":"MIT","link":"https://github.com/EddizEge/nobody","changed":"See NOTICE.md and Git history after 92cc8d2."}],
+  "learned_from": ["Upstream credits and publications in README.md and THIRD_PARTY_NOTICES.md","Hapa Neoblade interface guidance"],
+  "parents": ["https://github.com/EddizEge/nobody"],
+  "gaps": ["Upstream portrait inputs and the original measurement pipeline are unavailable."]
+}

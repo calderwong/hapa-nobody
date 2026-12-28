@@ -2,3 +2,10 @@ node_modules/
 dist/
 .vite/
 *.log
+.env*
+private/
+references/
+exports/
+runtime/
+*.nobody.json
+.DS_Store

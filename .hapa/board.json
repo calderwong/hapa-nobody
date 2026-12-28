@@ -1,0 +1,8 @@
+{
+  "project": { "id": "work-without-a-board", "name": "Work without a board" },
+  "repository": "calderwong/hapa-nobody",
+  "node": "hapa-nobody",
+  "task": "NOB-1",
+  "source": "https://github.com/calderwong/hapa-nobody/commits/codex/identity-reference-studio",
+  "projection": "Shared Overwatch board for repositories without a dedicated board. The public record is the branch history. Live task history stays in Quest Keeper."
+}

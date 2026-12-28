@@ -1,0 +1,12 @@
+{
+  "id": "hapa-nobody",
+  "name": "Hapa Nobody",
+  "kind": "node",
+  "status": "prototype",
+  "intention": "Explore and reproduce fictional face variants and reference views from the Nobody mesh without loading the full simulation for each edit.",
+  "repository": "https://github.com/calderwong/hapa-nobody",
+  "upstream": "https://github.com/EddizEge/nobody",
+  "license": "MIT",
+  "entrypoints": { "readme": "README.md", "viewer": "index.html", "board": ".hapa/board.json" },
+  "storage": "Browser-local. See .hapa/sync.json."
+}

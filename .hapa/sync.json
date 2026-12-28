@@ -1,0 +1,8 @@
+{
+  "schema": "hapa.sync/v1",
+  "node": "hapa-nobody",
+  "data": [
+    { "kind": "User images, measurements, identity recipes and exported references", "paths": ["references/**", "exports/**", "private/**", "*.nobody.json"], "rule": "stays" },
+    { "kind": "Local browser state, logs and keys", "paths": [".env*", "*.log", "runtime/**"], "rule": "stays" }
+  ]
+}
