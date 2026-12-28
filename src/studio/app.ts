@@ -2,7 +2,7 @@ import './style.css';
 import './responsive.css';
 import packed from 'virtual:nobody-mesh';
 import { decodeMesh, type Mesh } from './model.ts';
-import { original, validate, parseRecipe, parseSetup, applySetup, shotSetup, newId, MAX_BYTES, type Recipe } from '../identity/recipe.ts';
+import { original, validate, parseRecipe, parseSetup, applySetup, shotSetup, newId, upgrade, MAX_BYTES, type Recipe } from '../identity/recipe.ts';
 import { shapeFrom } from '../identity/shape.ts';
 import { preset, shotPreset } from '../identity/shots.ts';
 import { History } from './history.ts';
@@ -87,8 +87,10 @@ function start(mesh: Mesh) {
   btn('center').onclick = () => change(r => Object.assign(r.view, { yaw: 0, pitch: 0, zoom: 100, lens: 85 }));
   btn('reset-look').onclick = () => change(r => {
     r.pigment = r.flush = 0; r.iris = 'hazel';
+    if (r.hair) r.hair = 'natural';
     r.view = { ...original(r.id).view, age: r.view.age };
   });
+  select('hair').onchange = () => change(r => upgrade(r).hair = select('hair').value as Recipe['hair']);
   select('iris').onchange = () => change(r => r.iris = select('iris').value as Recipe['iris']);
   select('finish').onchange = () => change(r => r.view.finish = select('finish').value as Recipe['view']['finish']);
   select('backdrop').onchange = () => change(r => r.view.background = select('backdrop').value as Recipe['view']['background']);
@@ -146,7 +148,7 @@ function start(mesh: Mesh) {
   btn('export').onclick = () => exportDialog(mesh, current());
   btn('save-sheet').onclick = () => exportDialog(mesh, current(), 'sheet');
   btn('sheet-preview').onclick = () => exportDialog(mesh, current(), 'preview');
-  btn('open-detail').onclick = () => simulationDialog(current());
+  btn('open-detail').onclick = () => simulationDialog(current(), detail => change(r => upgrade(r).detail = detail));
   btn('help').onclick = helpDialog;
   tab('shape');
   sync();

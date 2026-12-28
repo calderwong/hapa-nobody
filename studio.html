@@ -20,7 +20,7 @@
     </div>
     <nav aria-label="File actions">
       <div class="history"><button class="icon" id="undo" title="Undo (⌘/Ctrl Z)" aria-label="Undo" disabled>↶</button><button class="icon" id="redo" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo" disabled>↷</button></div>
-      <button id="open">Open<span> recipe</span></button>
+      <button id="open" title="Open an identity recipe or a detailed capture manifest">Open<span> recipe</span></button>
       <input id="file" type="file" accept=".nobody.json,.json,application/json" hidden>
       <button id="save">Save<span> recipe</span></button>
       <button id="export" class="primary"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 12v5h14v-5"/></svg>Export</button>
@@ -101,6 +101,8 @@
       <section id="look" role="tabpanel" aria-labelledby="tab-look" hidden>
         <div class="row"><h2>Appearance</h2><button class="text" id="reset-look">Reset look</button></div>
         <div class="row field"><label for="iris">Iris</label><select id="iris"><option value="hazel">Hazel</option><option value="brown">Brown</option><option value="green">Green</option><option value="blue">Blue</option></select></div>
+        <div class="row field"><label for="hair">Hair tone</label><select id="hair"><option value="natural">Original</option><option value="ebony">Ebony</option><option value="chestnut">Chestnut</option><option value="copper">Copper</option><option value="blond">Blond</option><option value="silver">Silver</option></select></div>
+        <p class="subtle">Preview uses a soft tint. Individual strands appear in the simulation.</p>
         <div id="skin"></div>
         <h3>Camera</h3>
         <div id="camera"></div>

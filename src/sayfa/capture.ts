@@ -1,5 +1,5 @@
-import { detailShots, type DetailedViews } from '../identity/detail.ts';
-import { applySetup, original, type Identity, type Setup } from '../identity/recipe.ts';
+import { captureRecipe, detailShots, type DetailedViews } from '../identity/detail.ts';
+import { applySetup, DETAIL_SCHEMA, original, type Identity, type Setup } from '../identity/recipe.ts';
 import { plan } from '../identity/shots.ts';
 import { emptySheet, place } from '../studio/print.ts';
 import { sequenceName, zip } from '../studio/pack.ts';
@@ -50,7 +50,7 @@ async function contactSheet(images: Blob[], setup: Setup, stopped: () => boolean
 
 /** Active only for studio launches. A single readback saves the current frame.
  * A set is an explicit, bounded request to the same renderer on the same tab. */
-export function captureControl(command: Command, person: Identity, config?: DetailedViews) {
+export function captureControl(command: Command, person: Identity, config?: DetailedViews, full = false) {
   const root = document.createElement('div');
   const style = document.createElement('style');
   root.id = 'save-frame';
@@ -131,8 +131,10 @@ export function captureControl(command: Command, person: Identity, config?: Deta
         if (!sheet || cancelled) return;
         files.set('sheet.png', sheet.png);
         files.set('setup.nobody-shots.json', new Blob([JSON.stringify(setup, null, 2) + '\n'], { type: 'application/json' }));
+        const replay = captureRecipe(person, setup, full, config.samples);
+        files.set('identity.nobody.json', new Blob([JSON.stringify(replay, null, 2) + '\n'], { type: 'application/json' }));
         const info = {
-          schema: 'hapa-nobody/detail@1', renderer: 'WebGPU', person, age, internalAge: result.age,
+          schema: DETAIL_SCHEMA, renderer: 'WebGPU', replay, internalAge: result.age,
           width: size, height: size * 1.25, samples: config.samples,
           setup: 'setup.nobody-shots.json',
           sheet: { file: 'sheet.png', width: sheet.width, height: sheet.height, scale: sheet.scale, labelHeight: sheet.labelHeight },

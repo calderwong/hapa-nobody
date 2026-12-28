@@ -72,7 +72,7 @@ const adla = (kod: string, bag: Record<number, Bag>): Kaynaklar => Object.fromEn
 /** Çağrı eşzamanlı başlar ('kil' metni ilk `await`ten önce derlenmeye verilir): yamalar yalnız o an durur. */
 const yamali = <T>(g: Gpu, y: KilSarma | undefined, is: () => T): T => { if (!y) return is(); const G = g as { modul?: Gpu['modul'] }, modul = kapsamli(g); G.modul = (kod, ad) => modul(ad === 'kil' ? y.kod(kod) : kod, ad); try { return is(); } finally { delete G.modul; } };
 /** Kılın hatlarını teller hesaplanırken derletir; `yama`: sonra `kilTak`a verilecek olanın kendisi. Düşerse `kilTak` baştan dener. */
-export const kilIsit = (g: Gpu, temel: string, yama?: KilSarma): void => { yamali(g, yama?.acik ? yama : undefined, () => kilOnden(g, temel)).catch(() => {}); };
+export const kilIsit = (g: Gpu, temel: string, yama?: KilSarma, hair?: Kisi['hair']): void => { yamali(g, yama?.acik ? yama : undefined, () => kilOnden(g, temel, hair)).catch(() => {}); };
 /** Kıl eki, işçide hazırlanmış hesapla (`kilEki` onu almıyor; `Kil.kur` alıyor). */
 export async function kilTak(g: Gpu, kafa: Kafa, kisi: Kisi, temel: string, h: KilHazir, /** aletlerin kıl yaması */ yama?: KilSarma): Promise<KilEk> {
   const kur = (y?: KilSarma): Promise<KilEk> => {

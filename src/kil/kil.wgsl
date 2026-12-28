@@ -149,7 +149,21 @@ fn sakal90(a: Tel, i: u32, b: u32, x0: f32) -> Tel { let x = x0 * (2.0 - x0); /*
 /** ERGEN: tel kendi çıkış yaşında (yas.ts `cikis`) uzar; önce ince, kahverengi, yatık ve yumuşak, 24'e dek kalınlaşıp koyulaşır, kısalır. Köşede daha koyu. 24'te satırın kendisi. */
 const ERGEN = vec4f(0.52, 1.5, 0.75, 0.15); /* kalınlık, bıyığın boyu, boya (koyu, ılık) */
 fn ergen(a: Tel, yas: f32) -> Tel { var r = a; let c = unpack4x8unorm(r.ilk); let g = smoothstep(0.0, 1.5, yas - 8.0 - 16.0 * c.x); let ol = smoothstep(13.5, 23.5, yas); let u = rast(r.tur >> 16u); yPay *= g; let br = unpack2x16float(r.boy); let kb = (0.3 + 0.7 * g) * mix(mix(1.1, ERGEN.y, c.y), 1.0, ol); r.boy = pack2x16float(vec2f(br.x * kb, br.y * sqrt(g) * mix(ERGEN.x + 0.1 * c.z, 1.0, ol))); r.egri = pack2x16float(unpack2x16float(r.egri) / kb); let ac = unpack2x16float(r.aci); r.aci = pack2x16float(vec2f(ac.x * mix(0.7, 1.0, ol), ac.y)); let p = unpack2x16float(r.pigment); r.pigment = pack2x16float(mix(vec2f(select(ERGEN.z + 0.4 * u + 0.5 * c.z, 0.4 + 0.3 * u, p.x < 0.16), ERGEN.w), p, ol)); if (r.kume == 7u && u > ol) { r.kume = 2u; } return r; } /* soluk ve ucu parlak tel ergende ak kırıntı gibi duruyordu */
+// Keep the existing age and distance selection intact, including grey hairs.
+// Only recolour the scalp and brows. No changes to eyelashes or facial hair.
 fn telAl(i: u32) -> Tel {
+  var strand = baseStrand(i);
+  if (HAPA_HAIR.x < 0.0) { return strand; }
+  let kind = strand.tur & 255u;
+  if (kind == 0u || kind == 2u) {
+    let p = unpack2x16float(strand.pigment);
+    let amount = smoothstep(0.035, 0.18, p.x) * select(0.70, 0.97, kind == 0u);
+    let absorption = HAPA_HAIR * (0.72 + 0.56 * rast(i * 7u + 119u));
+    strand.pigment = pack2x16float(mix(p, absorption, amount));
+  }
+  return strand;
+}
+fn baseStrand(i: u32) -> Tel {
   var q = teller[i]; let w = q.ilk >> 21u; q.ilk &= 0x1fffffu; yT = false; yPay = 1.0; yA = 0.0; yInce = 0.0; yIz = 1.0; if ((q.tur & 255u) == 1u) { let x9 = bitcast<f32>(teller[arrayLength(&teller) - 1u].aci); if (x9 > 0.0) { let b = q.sira >> 16u; q.sira &= 65535u; let x = x9 * yakX(); if (x > 0.0) { return sakal90(q, i, b, x); } return q; } } if (w == 0u) { return q; } let x0 = telX(w & 7u); let no = q.sira >> 16u; q.sira &= 65535u; if (x0 <= 0.0) { return q; }
   let n = arrayLength(&teller); let pay = teller[n - 1u]; let tk = w & 7u; let x = x0 * bitcast<f32>(select(select(pay.yon, pay.agirlik, tk == 2u), select(pay.ucgen, pay.boy, (q.tur & 255u) == 1u), tk == 1u)); let m = (q.tur >> 8u) & 255u;
   if (tk == 3u) { yInce = x * f32((w >> 3u) & 15u) / 15.0; let b = unpack2x16float(q.boy); q.boy = pack2x16float(vec2f(b.x, b.y * (1.0 - 0.42 * yInce))); let p = unpack2x16float(q.pigment); q.pigment = pack2x16float(mix(p, vec2f(0.42 + 0.25 * rast(q.tur >> 16u), 0.0), yInce)); let k = unpack2x16float(q.kume); q.kume = pack2x16float(vec2f(k.x, max(k.y, 0.75 * yInce))); return q; } /* 8'in kaşının iç ucu: kalın gri değil, ince, açık kahve */

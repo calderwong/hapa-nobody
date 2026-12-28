@@ -2,6 +2,11 @@ import { AXES, shapeFrom, type Shape } from './shape.ts';
 import { FIT_KEYS, LIMITS, PROFILE_KEYS, PROFILE_LIMITS, fit, type Reference } from './reference.ts';
 
 export const SCHEMA = 'hapa-nobody/identity@1';
+export const EDIT_SCHEMA = 'hapa-nobody/identity@2';
+export const DETAIL_SCHEMA = 'hapa-nobody/detail@2';
+export const HAIR = ['natural', 'ebony', 'chestnut', 'copper', 'blond', 'silver'] as const;
+export type Hair = typeof HAIR[number];
+export interface DetailOptions { samples: 4 | 12 | 32; full: boolean }
 export const MAX_BYTES = 16384;
 export const MAX_REFERENCES = 4;
 export const IRIS = ['hazel', 'brown', 'blue', 'green'] as const;
@@ -23,9 +28,11 @@ export interface Identity {
   pigment: number;
   flush: number;
   iris: typeof IRIS[number];
+  hair?: Hair;
 }
 export interface Recipe extends Identity {
-  schema: typeof SCHEMA;
+  schema: typeof SCHEMA | typeof EDIT_SCHEMA;
+  detail?: DetailOptions;
   id: string;
   name: string;
   variation: number;
@@ -53,6 +60,15 @@ export function original(id = newId()): Recipe {
   };
 }
 
+// Keep original recipes byte-stable for interrupted CLI exports. Promote only
+// after using extended controls or capturing a resolved face at tenth precision.
+export function upgrade(r: Recipe) {
+  r.schema = EDIT_SCHEMA;
+  r.hair ??= 'natural';
+  r.detail ??= { full: false, samples: 12 };
+  return r;
+}
+
 // The seed describes appearance only. Never use a seed as a record identifier.
 // Named streams keep existing features stable if another control is added later.
 export function signedNoise(seed: number, name: string): number {
@@ -74,6 +90,7 @@ export function resolve(r: Recipe): Identity {
   }
   return {
     seed: r.seed, iris: r.iris,
+    ...(r.hair && r.hair !== 'natural' ? { hair: r.hair } : {}),
     shape: shapeFrom(k => adjusted(k, r.shape[k], keys.some(a => a === k) ? target[k] : undefined)),
     pigment: adjusted('pigment', r.pigment),
     flush: adjusted('flush', r.flush),
@@ -127,19 +144,34 @@ function readReference(value: unknown, i: number): Reference {
   return { ...meta, ...(tagged ? { kind } : {}), ratios: ratios(FIT_KEYS, LIMITS) };
 }
 const IDENTITY_KEYS = ['seed', 'shape', 'pigment', 'flush', 'iris'] as const;
-function readIdentity(p: Record<string, unknown>, resolved: boolean): Identity {
+function readIdentity(p: Record<string, unknown>, precise: boolean): Identity {
   const s = object(p.shape, AXES, 'shape');
+  function trim(value: unknown, field: string) {
+    const v = number(value, field, -100, 100, !precise);
+    if (!Number.isInteger(v * 10)) fail(field, 'supports one decimal place.');
+    return v;
+  }
   return {
     seed: number(p.seed, 'seed', 0, 999999),
-    shape: shapeFrom(k => number(s[k], k, -100, 100, !resolved)),
-    pigment: number(p.pigment, 'pigment', -100, 100, !resolved),
-    flush: number(p.flush, 'flush', -100, 100, !resolved),
+    shape: shapeFrom(k => trim(s[k], k)),
+    pigment: trim(p.pigment, 'pigment'),
+    flush: trim(p.flush, 'flush'),
+    ...(Object.hasOwn(p, 'hair') ? { hair: option(p.hair, 'hair', HAIR) } : {}),
     iris: option(p.iris, 'iris', IRIS),
   };
 }
 export function validate(input: unknown): Recipe {
-  const p = object(input, [...IDENTITY_KEYS, 'schema', 'id', 'name', 'variation', 'references', 'influence', 'view', 'sheet'], 'recipe');
-  if (p.schema !== SCHEMA) fail('Schema', 'is unsupported. Expected ' + SCHEMA + '.');
+  const extended = !!input && typeof input === 'object' && 'schema' in input && input.schema === EDIT_SCHEMA;
+  const fields = [...IDENTITY_KEYS, 'schema', 'id', 'name', 'variation', 'references', 'influence', 'view', 'sheet'];
+  if (extended) fields.push('detail', 'hair');
+  const p = object(input, fields, 'recipe');
+  if (p.schema !== SCHEMA && !extended) fail('Schema', 'is unsupported. Expected an identity recipe.');
+  let detail: DetailOptions | undefined;
+  if (extended) {
+    const d = object(p.detail, ['samples', 'full'], 'detail');
+    if (typeof d.full !== 'boolean') fail('detail.full', 'must be true or false.');
+    detail = { full: d.full, samples: option(d.samples, 'samples', [4, 12, 32] as const) };
+  }
   if (typeof p.name !== 'string' || !p.name.trim() || p.name.length > 48 || /[\u0000-\u001f\u007f]/.test(p.name))
     fail('Name', 'must contain 1–48 printable characters.');
   if (!Array.isArray(p.references) || p.references.length > MAX_REFERENCES) fail('References', 'can contain at most four views.');
@@ -147,7 +179,7 @@ export function validate(input: unknown): Recipe {
   const id = uuid(p.id, 'id');
   if (new Set([id, ...references.map(r => r.id)]).size !== 1 + references.length) fail('IDs', 'must be unique.');
   return {
-    schema: SCHEMA, id, name: p.name, ...readIdentity(p, false),
+    schema: extended ? EDIT_SCHEMA : SCHEMA, id, name: p.name, ...readIdentity(p, extended), ...(detail ? { detail } : {}),
     references, variation: number(p.variation, 'variation', 0, 100), influence: number(p.influence, 'influence', 0, 100),
     ...readSetup(p),
   };
@@ -189,7 +221,18 @@ export function applySetup(recipe: Recipe, setup: Setup): Recipe {
   return validate({ ...recipe, view: setup.view, sheet: setup.sheet });
 }
 export function parseRecipe(text: string): Recipe {
-  return validate(boundedJSON(text));
+  const saved = boundedJSON(text);
+  // The embedded recipe is the sole editable source in a detailed manifest.
+  // File names and shot reports in the envelope are never evaluated or fetched.
+  if (saved && typeof saved === 'object' && 'schema' in saved && saved.schema === DETAIL_SCHEMA) {
+    if (!('replay' in saved && 'renderer' in saved)) fail('Detailed manifest', 'is incomplete.');
+    const r = validate(saved.replay);
+    if (saved.renderer !== 'WebGPU' || r.schema !== EDIT_SCHEMA || r.references.length || r.variation ||
+        r.view.finish !== 'portrait' || !['turn', 'lights'].includes(r.sheet.layout))
+      fail('Detailed manifest', 'requires a resolved reference-free capture.');
+    return r;
+  }
+  return validate(saved);
 }
 
 // Only resolved, bounded renderer numbers cross to the simulation. Never pass a
@@ -202,5 +245,7 @@ export function viewerPath(recipe: Recipe, quality: 'reduced' | 'full' = 'reduce
 export function readFace(hash: string): Identity | undefined {
   if (!/^#face/i.test(hash)) return;
   if (!hash.startsWith('#face1=') || hash.length > 1800) fail('Face link', 'is invalid.');
-  return readIdentity(object(JSON.parse(decodeURIComponent(hash.slice(7))), IDENTITY_KEYS, 'face'), true);
+  const data = JSON.parse(decodeURIComponent(hash.slice(7)));
+  const fields = data && Object.hasOwn(data, 'hair') ? [...IDENTITY_KEYS, 'hair'] : IDENTITY_KEYS;
+  return readIdentity(object(data, fields, 'face'), true);
 }

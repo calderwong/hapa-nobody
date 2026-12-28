@@ -1,4 +1,5 @@
 import { type Mesh, pose, normals } from './model.ts';
+import { shades } from '../identity/hair.ts';
 import type { Identity } from '../identity/recipe.ts';
 
 export const bound = (x: number) => Math.max(0, Math.min(1, x));
@@ -17,6 +18,7 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
   pos.set(skin); n.set(normals(skin, mesh.faces)); faces.set(mesh.faces);
   const geometric = n.slice();
   softenNormals(n, mesh.faces);
+  const shade = person.hair && person.hair !== 'natural' ? shades[person.hair].preview : null;
   const pigment = person.pigment / 100, flush = person.flush / 100;
   const red = 198 + 35 * Math.max(0, -pigment) - 101 * Math.max(0, pigment);
   const green = red * (.726 - pigment * .113 - flush * .085);
@@ -36,6 +38,10 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
     color[i] = red * shadow * (1 - .10 * lips - stubble + accent);
     color[i + 1] = green * shadow * (1 - .31 * lips - .85 * stubble - accent * .5);
     color[i + 2] = blue * shadow * (1 - .17 * lips - .55 * stubble - accent * .3);
+    if (shade) {
+      const strength = Math.max(hair * bound((y + .018) / .04), brow * .66) * (.97 - .50 * fading);
+      for (let c = 0; c < 3; c++) color[i + c] += (shade[c] - color[i + c]) * strength;
+    }
     // Interpolate this distance, not the collar color, across coarse triangles.
     collar[v] = -.117 + Math.min(.016, Math.max(0, x - .025) * .34) - y;
   }

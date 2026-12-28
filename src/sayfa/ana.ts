@@ -50,7 +50,7 @@ else if (!navigator.gpu || eski) olmadi(isSecureContext || eski ? 'yok' : 'guven
   if (!elle && !/^[012]$/.test(arama.get('usul') ?? '')) iz = new Iz(telefon); const izP = iz?.basla() ?? Promise.resolve({ kez: 0, sor: false });
   const isci = sahneIsci = new Worker(adres(sahneKod)), hesapAdres = adres(hesapKod), surum = person === ADAM ? ozetle([hesapKod, sahneKod]) : '', hesapci: Worker[] = [], kapilar = Array.from({ length: Math.max(2, Math.min(Number(arama.get('isci')) || /* `?isci=` ölçüm; altıdan çoğu hatların derlenmesini yavaşlatıyordu, hesaplar yine onlardan önce biter */ 6, (navigator.hardwareConcurrency || 4) - 2)) }, () => new MessageChannel()), yolla = (m: Giden, k: Transferable[] = []) => isci.postMessage(m, k); let yuz = false, basti = false, el = false; const bekleyen = new Map<number, { tamam(v: unknown): void; olmaz(e: Error): void }>(); let no = 0;
   const cagri = (ad: string, ...v: unknown[]) => new Promise((tamam, olmaz) => { bekleyen.set(no, { tamam, olmaz }); yolla({ t: 'cagri', no: no++, ad, v }); });
-  const capture = !elle && !kayit && chosen ? captureControl(cagri, chosen, details) : null;
+  const capture = !elle && !kayit && chosen ? captureControl(cagri, chosen, details, arama.get('hafif') === '0') : null;
   const revealCapture = () => {
     if (capture && durum.evre === 'isik' && (durum.yas || (ilkYas ?? 58) === 58)) capture.show(durum.yas);
   };

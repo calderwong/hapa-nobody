@@ -146,6 +146,7 @@ export function dials(change: Change) {
     input('seed').value = String(r.seed);
     select('finish').value = r.view.finish;
     select('iris').value = r.iris;
+    select('hair').value = r.hair ?? 'natural';
     select('backdrop').value = r.view.background;
     input('ortho').checked = lens.hidden = r.view.lens === 0;
     controls.forEach(sync => sync(r));

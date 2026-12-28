@@ -1,5 +1,5 @@
 import { detailedPath, type DetailedViews } from '../identity/detail.ts';
-import { resolve, shotSetup, type Recipe } from '../identity/recipe.ts';
+import { resolve, shotSetup, type DetailOptions, type Recipe } from '../identity/recipe.ts';
 import { plan, type Plan } from '../identity/shots.ts';
 import { toOBJ, type Mesh } from './model.ts';
 import { portrait, emptySheet, place } from './print.ts';
@@ -103,28 +103,33 @@ export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'pre
   }
 }
 
-export function simulationDialog(r: Recipe) {
+export function simulationDialog(r: Recipe, remember: (value: DetailOptions) => void) {
   const { content, close } = modal('Detailed simulation');
   const a = el('a', 'Launch simulation ↗', 'button primary');
   a.target = '_blank'; a.rel = 'noopener noreferrer';
   a.onclick = close;
   const full = el('input'), mode = el('label','', 'check');
   full.type = 'checkbox';
+  full.checked = r.detail?.full ?? false;
   mode.append(full, 'Use full detail and more memory');
   const samples = el('select'), label = el('label','Samples per detailed still', 'row field');
   samples.add(new Option('4 · draft', '4'));
   samples.add(new Option('12 · standard', '12', true, true));
   samples.add(new Option('32 · fine', '32'));
+  samples.value = String(r.detail?.samples ?? 12);
   label.append(samples);
   function sync() { a.href = detailedPath(r, full.checked, Number(samples.value) as DetailedViews['samples']); }
-  full.onchange = samples.onchange = sync;
+  full.onchange = samples.onchange = () => {
+    remember({ full: full.checked, samples: Number(samples.value) as DetailedViews['samples'] });
+    sync();
+  };
   sync();
   const type = r.sheet.layout === 'lights' ? 'light directions' : 'angles';
   content.append(el('p', 'Open ' + r.name + ' at age ' + r.view.age + ' in the WebGPU simulation. It can take tens of seconds and several GB of memory. The default uses reduced settings and two compute workers. Keep index.html beside studio.html.'),
     el('h3', 'Capture without reloading'),
-    el('p', 'Save the live frame, or freeze one expression and render ' + r.sheet.angles.length + ' ' + type + ' at ' + r.sheet.size + ' px wide. The ZIP includes separate PNGs and a sheet. It uses the current age, studio shot settings and the simulation’s own skin, hair and backdrop.', 'subtle'),
+    el('p', 'Save the live frame, or freeze one expression and render ' + r.sheet.angles.length + ' ' + type + ' at ' + r.sheet.size + ' px wide. The ZIP includes PNGs, a sheet and a new identity with the exact blended settings. It uses the current age, studio shot settings and the simulation’s own skin, hair and backdrop.', 'subtle'),
     el('p', 'For age or seed sweeps, use Export in the studio. The simulation link contains numeric settings and excludes names, images, fingerprints and measurements.', 'subtle'),
-    label, mode, a);
+    label, mode, el('p', 'Changes carry into Save recipe. Open a detailed ZIP’s manifest.json in the studio to edit the captured face. Gaze and expression are live.', 'subtle'), a);
 }
 
 export function helpDialog() {
@@ -132,7 +137,7 @@ export function helpDialog() {
   for (const [title, info] of [
     ['Start with a face', 'Choose a starting face, then use New to change the seed while keeping your trims, references and shot setup. Variation controls the strength of the seed. Duplicate keeps the appearance and assigns a new identity ID.'],
     ['Work from references', 'Add up to four front views or profiles of the same subject. Mark the indicated points. Weight sets the contribution of each view to its measured features. Influence blends fitted proportions with the seed. A single template limits the likeness.'],
-    ['Compose the shot', 'Drag the head, use the arrow keys or pick a frame below it. Change lens, iris, skin and lighting in Look. Shape trims always apply after the reference blend. Compare original temporarily shows the upstream head at the selected age.'],
+    ['Compose the shot', 'Drag the head, use the arrow keys or pick a frame below it. Change lens, iris, hair tone, skin and lighting in Look. Shape trims always apply after the reference blend. Compare original temporarily shows the upstream head at the selected age.'],
     ['Reuse a setup', 'In Sheet, load or save the camera, lighting, age, style and layout independently of the face. Choose a shot preset to try a modeling, lighting or age study.'],
     ['Save a repeatable result', 'Save recipe stores this identity and the shot settings as JSON. Open recipe restores them. Save before closing the page. Nothing is saved automatically. Export uses your edits even when comparing the original.'],
     ['Credits', 'Adapted from Nobody by Ediz Ege Mercan, © 2026, MIT. The offline preview uses his measured geometry with a separate surface renderer. License and third-party notices are included in this HTML file.'],

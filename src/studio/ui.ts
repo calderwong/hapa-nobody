@@ -86,6 +86,9 @@ export function slider(parent: HTMLElement, id: string, text: string, min: numbe
     c.min = String(min); c.max = String(max); c.step = '1';
   }
   const sync = (v: number) => {
+    // Replayed captures include one decimal place for exact blended controls.
+    // Keep the full value at rest. A new manual adjustment uses whole steps.
+    range.step = value.step = Number.isInteger(v) ? '1' : '0.1';
     const a = Math.max(min, 0);
     const percent = (n: number) => 100 * (n - min) / (max - min) + '%';
     range.style.setProperty('--start', percent(Math.min(a, v)));
@@ -98,7 +101,7 @@ export function slider(parent: HTMLElement, id: string, text: string, min: numbe
   value.onkeydown = e => { if (e.key === 'Enter') value.blur(); };
   value.onchange = () => {
     if (!value.value || !value.validity.valid) {
-      notice(text + ' needs a whole number from ' + min + ' to ' + max + '.', true);
+      notice(text + (value.step === '1' ? ' needs a whole number from ' : ' needs a number in tenths from ') + min + ' to ' + max + '.', true);
       sync(range.valueAsNumber);
     } else change(value.valueAsNumber, false);
   };

@@ -2,7 +2,7 @@
 import { parseArgs } from 'node:util';
 import { readFileSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAX_BYTES, newId, parseRecipe, parseSetup, applySetup, shotSetup, validate, resolve } from '../src/identity/recipe.ts';
+import { MAX_BYTES, newId, upgrade, parseRecipe, parseSetup, applySetup, shotSetup, validate, resolve } from '../src/identity/recipe.ts';
 import { plan, preset, PRESETS } from '../src/identity/shots.ts';
 import { AXES } from '../src/identity/shape.ts';
 import { filename, manifest, sequenceName } from '../src/studio/pack.ts';
@@ -17,7 +17,7 @@ export const usage = `Hapa Nobody · reference export
   node tools/reference.mjs --resume exports/ages
 
 Choose one source
-  --input FILE             Saved studio recipe
+  --input FILE             Saved recipe or detailed capture manifest
   --preset NAME            Rowan, Vale, Sen or Original
   --resume DIR             Reuse a previous output's recipe and verify existing images
 
@@ -33,6 +33,8 @@ Optional overrides
   --shape KEY=VALUE,...    Trims from -100 to +100
                            width,jaw,chin,chinDepth,cheeks,nose,bridge,mouth,brow,forehead
   --iris hazel|brown|blue|green    --pigment -100..100    --flush -100..100
+  --hair natural|ebony|chestnut|copper|blond|silver
+  --samples 4|12|32        --quality reduced|full    Saved for the WebGPU viewer
   --age 8..90              --yaw -180..180             --pitch -40..40
   --zoom 75..150           --lens 35..180 (0 = orthographic)
   --light -180..180        --elevation -30..85         --fill 0..100
@@ -57,7 +59,7 @@ function integer(value) {
 }
 
 export function options(args) {
-  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush',
+  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush','hair','samples','quality',
     'age','yaw','pitch','zoom','lens','light','elevation','fill','finish','background','layout','angles','ages','count','size','labels'];
   const { values: v } = parseArgs({ args, options: { ...Object.fromEntries(names.map(k => [k, { type: 'string' }])),
     duplicate: { type: 'boolean' }, check: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
@@ -75,6 +77,12 @@ export function options(args) {
   if (v.duplicate) r.id = newId();
   for (const k of ['name','iris']) if (v[k] !== undefined) r[k] = v[k];
   for (const k of ['seed','variation','influence','pigment','flush']) if (v[k] !== undefined) r[k] = integer(v[k]);
+  if (v.hair !== undefined) upgrade(r).hair = v.hair;
+  if (v.samples !== undefined) upgrade(r).detail.samples = integer(v.samples);
+  if (v.quality !== undefined) {
+    if (!['reduced', 'full'].includes(v.quality)) throw Error('Use --quality reduced or full.');
+    upgrade(r).detail.full = v.quality === 'full';
+  }
   if (v.shape !== undefined) {
     const seen = new Set();
     for (const item of v.shape.split(',')) {

@@ -1,4 +1,4 @@
-import { parseSetup, SETUP_SCHEMA, shotSetup, viewerPath, type Recipe, type Setup } from './recipe.ts';
+import { applySetup, original, parseSetup, SETUP_SCHEMA, shotSetup, upgrade, validate, viewerPath, type Identity, type Recipe, type Setup } from './recipe.ts';
 
 /** One frozen expression at the current simulation age. The GPU can vary
  * the camera or key light. Seed and age sweeps remain separate studio jobs. */
@@ -27,6 +27,15 @@ export function readDetailed(text: string): DetailedViews {
   if (setup.schema !== SETUP_SCHEMA || !['turn','lights'].includes(setup.sheet.layout))
     throw Error('Choose an angle or lighting study.');
   return { setup, samples: v.samples };
+}
+// A capture creates its own reusable identity. The simulation knows only the
+// resolved controls. Avoid seeding or fitting a second time on replay.
+export function captureRecipe(face: Identity, setup: Setup, full: boolean, samples: DetailedViews['samples']) {
+  const r = upgrade(applySetup(original(), setup));
+  Object.assign(r, face);
+  r.name = 'Detail ' + face.seed;
+  r.detail = { full, samples };
+  return validate(r);
 }
 export function detailShots({ setup }: DetailedViews) {
   const { view, sheet } = setup;
