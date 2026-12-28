@@ -1,6 +1,6 @@
-import { MAX_REFERENCES, VIEW_LIMITS, type Recipe, type NumericView } from '../identity/recipe.ts';
+import { MAX_REFERENCES, VIEW_LIMITS, resolve, type Recipe, type NumericView } from '../identity/recipe.ts';
 import { SHAPES, AXES } from '../identity/shape.ts';
-import { fit } from '../identity/reference.ts';
+import { appliedError, fit } from '../identity/reference.ts';
 import { plan } from '../identity/shots.ts';
 import { btn, button, el, get, input, select, slider, notice } from './ui.ts';
 import { describe } from './export.ts';
@@ -33,20 +33,26 @@ export function dials(change: Change) {
   view('light', 'fill', 'Fill %', 34);
   dial('count', 'variants', 'Number of seeds', 2, 8, r => r.sheet.count, (r, n) => r.sheet.count = n, 4);
 
+  const useFit = button('Use fitted proportions', () => change(r => {
+    for (const key of fit(r.references).keys) r.shape[key] = 0;
+    r.influence = 100;
+  }), 'text');
+  useFit.title = 'Clear trims on measured features and set reference influence to 100%.';
+  get('ref-info').after(useFit);
   let oldRefs = '', refControls: ReturnType<typeof slider>[] = [];
   function refs(r: Recipe) {
     const count = r.references.length;
     btn('add').disabled = count >= MAX_REFERENCES;
     mix.hidden = !count;
     get('ref-count').textContent = count + ' / ' + MAX_REFERENCES;
-    const ids = r.references.map(v => v.id).join(',');
+    const ids = JSON.stringify(r.references.map(v => [v.id, v.age, v.sha256, v.kind]));
     if (oldRefs !== ids) {
       oldRefs = ids;
       const parent = get('ref-items');
       parent.replaceChildren();
       refControls = r.references.map((v, i) => {
         const item = el('div', undefined, 'ref'), row = el('div', undefined, 'row');
-        const name = el('span', 'Age ' + v.age + ' · ' + v.sha256.slice(0, 6));
+        const name = el('span', (v.kind === 'profile' ? 'Profile' : 'Front') + ' · ' + v.age + 'y · ' + v.sha256.slice(0, 6));
         name.title = v.sha256;
         const remove = button('Remove', () => change(x => x.references.splice(i, 1)), 'text');
         remove.setAttribute('aria-label', 'Remove reference ' + (i + 1));
@@ -60,12 +66,21 @@ export function dials(change: Change) {
       });
     }
     for (let i = 0; i < count; i++) refControls[i].sync(r.references[i].weight);
-    const detail = get('ref-info'), { limited, error } = fit(r.references);
-    detail.textContent = !count ? 'Mark a front view to guide five proportions. Images stay on this device.'
+    const detail = get('ref-info'), { limited, keys } = fit(r.references);
+    const person = resolve(r), error = appliedError(r.references, person.shape);
+    useFit.hidden = error === null;
+    useFit.disabled = r.influence === 100 && keys.every(k => !r.shape[k]);
+    for (const key of AXES) {
+      const total = person.shape[key];
+      const label = SHAPES[key] + ' after blending · ' + (total > 0 ? '+' : '') + total;
+      input(key).title = label;
+      input(key).setAttribute('aria-valuetext', r.shape[key] + ' trim, ' + total + ' combined');
+    }
+    detail.textContent = !count ? 'Mark a front view or profile to guide proportions. Images stay on this device.'
       : error === null || !r.influence ? 'Reference guidance is off. Raise influence and at least one weight to enable it.'
-      : 'Fit error ' + (error * 100).toFixed(1) + '% of pupil spacing.' + (limited.length ?
+      : 'Current error ' + (error * 100).toFixed(1) + '% of the reference baseline.' + (limited.length ?
         '\nAt limit · ' + limited.map(k => SHAPES[k].toLowerCase()).join(', ') + '.' : '');
-    detail.title = 'Fit residual before seed mixing and trims. Smaller means the five model proportions are closer to the supplied ratios.';
+    detail.title = 'Weighted error after seed mixing and trims. Front views use pupil spacing. Profiles use the distance from the nose root to the upper lip.';
   }
   const tips = {
     turn: 'Use the same face and lighting across a sequence of angles.',

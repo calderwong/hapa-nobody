@@ -8,4 +8,5 @@ references/
 exports/
 runtime/
 *.nobody.json
+*.nobody-shots.json
 .DS_Store

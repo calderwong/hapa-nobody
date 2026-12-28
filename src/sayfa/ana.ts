@@ -4,6 +4,7 @@ import { personFrom } from '../identity/person.ts';
 import { ADAM } from '../sozlesme/kisi.ts';
 import { Arayuz } from './arayuz.ts';
 import { dilSec } from './dil.ts';
+import { readDetailed, type DetailedViews } from '../identity/detail.ts';
 import { captureControl } from './capture.ts';
 import { ozetle } from '../cizici/onbellek.ts';
 import { dinle } from './girdi.ts';
@@ -32,7 +33,12 @@ const olmadi = (n: Neden, /** kart yeterli, bellek yetmedi */ bellek = false): v
 /* eski tarayıcı: betik metni açılamadı (DecompressionStream) ya da Float16Array yok (Chrome 135 öncesi) */ const eski = !sahneKod || !hesapKod || typeof Float16Array === 'undefined';
 // Reject invalid fragments before any simulation workers are started.
 let person = ADAM, faceError = false;
-try { person = personFrom(readFace(location.hash)); } catch {
+let chosen: ReturnType<typeof readFace>, details: DetailedViews | undefined;
+try {
+  chosen = readFace(location.hash);
+  if (chosen && arama.has('views1')) details = readDetailed(arama.get('views1')!);
+  person = personFrom(chosen);
+} catch {
   faceError = true;
   const warning = document.createElement('p');
   warning.textContent = 'Invalid face settings. Open a saved recipe in the reference studio and launch again.';
@@ -44,10 +50,9 @@ else if (!navigator.gpu || eski) olmadi(isSecureContext || eski ? 'yok' : 'guven
   if (!elle && !/^[012]$/.test(arama.get('usul') ?? '')) iz = new Iz(telefon); const izP = iz?.basla() ?? Promise.resolve({ kez: 0, sor: false });
   const isci = sahneIsci = new Worker(adres(sahneKod)), hesapAdres = adres(hesapKod), surum = person === ADAM ? ozetle([hesapKod, sahneKod]) : '', hesapci: Worker[] = [], kapilar = Array.from({ length: Math.max(2, Math.min(Number(arama.get('isci')) || /* `?isci=` ölçüm; altıdan çoğu hatların derlenmesini yavaşlatıyordu, hesaplar yine onlardan önce biter */ 6, (navigator.hardwareConcurrency || 4) - 2)) }, () => new MessageChannel()), yolla = (m: Giden, k: Transferable[] = []) => isci.postMessage(m, k); let yuz = false, basti = false, el = false; const bekleyen = new Map<number, { tamam(v: unknown): void; olmaz(e: Error): void }>(); let no = 0;
   const cagri = (ad: string, ...v: unknown[]) => new Promise((tamam, olmaz) => { bekleyen.set(no, { tamam, olmaz }); yolla({ t: 'cagri', no: no++, ad, v }); });
-  const capture = !elle && !kayit && location.hash.startsWith('#face1=')
-    ? captureControl(() => cagri('resim'), person.tohum) : null;
+  const capture = !elle && !kayit && chosen ? captureControl(cagri, chosen, details) : null;
   const revealCapture = () => {
-    if (capture && durum.evre === 'isik' && (durum.yas || (ilkYas ?? 58) === 58)) capture.hidden = false;
+    if (capture && durum.evre === 'isik' && (durum.yas || (ilkYas ?? 58) === 58)) capture.show(durum.yas);
   };
   /** Sıra: ışık yanarken kaydırıcı ve tepsi (hepsi çalışır); yüz aydınlanınca tut–çek, tekerlek sözü (tek satır, ilk gelene). Tepsi yüz elde tutulurken gelmez, bırakılınca gelir. */ let sozde = false, tepsiSira = false; const tepsiAc = (): void => { tepsiSira = true; tepsiKur(); };
   /** İpucu dokunmayı anlatır: yüz aydınlanmış ve et hazır olunca. */ const ipucu = (): void => { if (elle || sozde || durum.evre !== 'isik' || !(durum.dokunulur || ui.okudu)) return; sozde = true; ui.ipucu(() => {}); }, imlec = (): void => ui.imlec(el ? 'el' : elde ? 'yuz' : basti ? 'cevir' : yuz && durum.dokunulur ? 'yuz' : 'bos');
@@ -58,6 +63,7 @@ else if (!navigator.gpu || eski) olmadi(isSecureContext || eski ? 'yok' : 'guven
   };
   isci.onmessage = (e: MessageEvent<Gelen>) => {
     const m = e.data; switch (m.t) {
+      case 'viewProgress': capture?.update(m.view, m.sample); break;
       case 'usul': hafif = m.hafif; durum.usul = { seviye: m.seviye, neden: m.neden }; break; case 'hesapBitti': void depola(); break;
       case 'siluet': durum.evre = 'siluet'; durum.sure.siluetGorundu = Math.round(performance.now()); ui.siluet(); if (!elle) { ui.yukBasla(performance.now() / 1000, ilkYas); /* çizgi yeni kuruldu: silüetten önce gelen haberler */ if (sicakGeldi) ui.yukSicak(); for (const k of Object.keys(durum.yuklenen)) ui.yuklendi(k as Is); } break; case 'yuklendi': durum.yuklenen[m.is] = Math.round(performance.now()); ui.yuklendi(m.is); break; case 'sicak': sicakGeldi = true; ui.yukSicak(); break;
       case 'hazir': iz?.hazir(); durum.evre = 'hazir'; durum.sure = { ...durum.sure, ...m.sure, yuzGorundu: Math.round(performance.now()) }; if (!elle) { ui.yukBitti(m.sicak); yuzAcildi = true; yasOldu(); if (!durum.yas && !yasYok) ui.yasBekle(ilkYas); tepsiAc(); } break;

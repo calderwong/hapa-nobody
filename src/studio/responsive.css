@@ -102,3 +102,19 @@ progress { width: 100%; height: 7px; accent-color: var(--gold); margin: 12px 0 1
   .history .icon { width: 28px; }
   .workspace { height: min(77dvh, 655px); }
 }
+
+.intro .field { margin-top: 19px; }
+.intro .field select { min-width: 175px; }
+
+/* Keep adjustment feedback visible as the controls scroll on a narrow screen. */
+@media (max-width: 740px) and (min-height: 610px) {
+  :root { --monitor: clamp(274px, 48dvh, 470px); scroll-padding-top: calc(var(--monitor) + 58px); }
+  .workspace { display: contents; }
+  .viewbox {
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; z-index: 4;
+    width: 100%; height: var(--monitor); order: -3; position: sticky; top: 0; background: #0b111b;
+  }
+  .strip { width: 100%; order: -2; }
+  .tabs { top: var(--monitor); }
+  .sources, .controls { flex-shrink: 0; }
+}

@@ -1,4 +1,5 @@
-import { resolve, viewerPath, type Recipe } from '../identity/recipe.ts';
+import { detailedPath, type DetailedViews } from '../identity/detail.ts';
+import { resolve, shotSetup, type Recipe } from '../identity/recipe.ts';
 import { plan, type Plan } from '../identity/shots.ts';
 import { toOBJ, type Mesh } from './model.ts';
 import { portrait, emptySheet, place } from './print.ts';
@@ -6,7 +7,7 @@ import { filename, manifest, sequenceName, zip } from './pack.ts';
 import { modal, button, download, el, show, imageBlob, jsonBlob, errorText } from './ui.ts';
 
 const formats = {
-  pack: ['Reference pack', 'ZIP with separate PNGs, the sheet, recipe and a manifest of every shot. Includes reference fingerprints and measurements.'],
+  pack: ['Reference pack', 'ZIP with separate PNGs, the sheet, recipe, setup and a manifest of every shot. Includes reference fingerprints and measurements.'],
   sheet: ['Reference sheet', 'One PNG with the current sequence and optional captions.'],
   portrait: ['Current portrait', 'One 4∶5 PNG using the current pose, lighting and material.'],
   obj: ['Head surface', 'Neutral OBJ at this age, in metres. No eyes, separate hair, materials, animation or rig.'],
@@ -79,6 +80,7 @@ export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'pre
         if (format === 'pack') {
           files.set('sheet.png', png);
           files.set('identity.nobody.json', jsonBlob(recipe));
+          files.set('setup.nobody-shots.json', jsonBlob(shotSetup(recipe)));
           files.set('manifest.json', jsonBlob(manifest(recipe, out)));
           const blob = await zip(files);
           if (!signal.aborted) download(blob, stem + '-references.zip');
@@ -104,23 +106,34 @@ export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'pre
 export function simulationDialog(r: Recipe) {
   const { content, close } = modal('Detailed simulation');
   const a = el('a', 'Launch simulation ↗', 'button primary');
-  a.href = viewerPath(r); a.target = '_blank'; a.rel = 'noopener noreferrer';
+  a.target = '_blank'; a.rel = 'noopener noreferrer';
   a.onclick = close;
   const full = el('input'), mode = el('label','', 'check');
   full.type = 'checkbox';
   mode.append(full, 'Use full detail and more memory');
-  full.onchange = () => { a.href = viewerPath(r, full.checked ? 'full' : 'reduced'); };
-  content.append(el('p', 'Open ' + r.name + ' at age ' + r.view.age + ' in the original WebGPU viewer. This carries over shape, iris, skin adjustments and seed. The simulation uses its own camera, hair and lighting.'),
-    el('p', 'The viewer can take tens of seconds and several GB of memory. The default uses reduced settings and two compute workers. Place index.html next to studio.html and use a WebGPU browser.', 'subtle'),
-    el('p', 'The link contains the resolved dials. It excludes the name, source images, fingerprints and reference marks. Use Save frame PNG once the face and selected age are ready.', 'subtle'), mode, a);
+  const samples = el('select'), label = el('label','Samples per detailed still', 'row field');
+  samples.add(new Option('4 · draft', '4'));
+  samples.add(new Option('12 · standard', '12', true, true));
+  samples.add(new Option('32 · fine', '32'));
+  label.append(samples);
+  function sync() { a.href = detailedPath(r, full.checked, Number(samples.value) as DetailedViews['samples']); }
+  full.onchange = samples.onchange = sync;
+  sync();
+  const type = r.sheet.layout === 'lights' ? 'light directions' : 'angles';
+  content.append(el('p', 'Open ' + r.name + ' at age ' + r.view.age + ' in the WebGPU simulation. It can take tens of seconds and several GB of memory. The default uses reduced settings and two compute workers. Keep index.html beside studio.html.'),
+    el('h3', 'Capture without reloading'),
+    el('p', 'Save the live frame, or freeze one expression and render ' + r.sheet.angles.length + ' ' + type + ' at ' + r.sheet.size + ' px wide. The ZIP includes separate PNGs and a sheet. It uses the current age, studio shot settings and the simulation’s own skin, hair and backdrop.', 'subtle'),
+    el('p', 'For age or seed sweeps, use Export in the studio. The simulation link contains numeric settings and excludes names, images, fingerprints and measurements.', 'subtle'),
+    label, mode, a);
 }
 
 export function helpDialog() {
   const { content } = modal('Working with identities');
   for (const [title, info] of [
     ['Start with a face', 'Choose a starting face, then use New to change the seed while keeping your trims, references and shot setup. Variation controls the strength of the seed. Duplicate keeps the appearance and assigns a new identity ID.'],
-    ['Work from references', 'Add up to four front views of the same subject. Mark the eleven points from your left to right. Weight sets each view’s contribution. Influence blends the fitted widths and chin length with the seed. A single template limits the likeness.'],
+    ['Work from references', 'Add up to four front views or profiles of the same subject. Mark the indicated points. Weight sets the contribution of each view to its measured features. Influence blends fitted proportions with the seed. A single template limits the likeness.'],
     ['Compose the shot', 'Drag the head, use the arrow keys or pick a frame below it. Change lens, iris, skin and lighting in Look. Shape trims always apply after the reference blend. Compare original temporarily shows the upstream head at the selected age.'],
+    ['Reuse a setup', 'In Sheet, load or save the camera, lighting, age, style and layout independently of the face. Choose a shot preset to try a modeling, lighting or age study.'],
     ['Save a repeatable result', 'Save recipe stores this identity and the shot settings as JSON. Open recipe restores them. Save before closing the page. Nothing is saved automatically. Export uses your edits even when comparing the original.'],
     ['Credits', 'Adapted from Nobody by Ediz Ege Mercan, © 2026, MIT. The offline preview uses his measured geometry with a separate surface renderer. License and third-party notices are included in this HTML file.'],
   ]) content.append(el('h3', title), el('p', info));

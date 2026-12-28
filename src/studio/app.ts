@@ -2,9 +2,9 @@ import './style.css';
 import './responsive.css';
 import packed from 'virtual:nobody-mesh';
 import { decodeMesh, type Mesh } from './model.ts';
-import { original, validate, parseRecipe, newId, MAX_BYTES, type Recipe } from '../identity/recipe.ts';
+import { original, validate, parseRecipe, parseSetup, applySetup, shotSetup, newId, MAX_BYTES, type Recipe } from '../identity/recipe.ts';
 import { shapeFrom } from '../identity/shape.ts';
-import { preset } from '../identity/shots.ts';
+import { preset, shotPreset } from '../identity/shots.ts';
 import { History } from './history.ts';
 import { preview } from './preview.ts';
 import { dials } from './panels.ts';
@@ -121,6 +121,26 @@ function start(mesh: Mesh) {
       notice('Opened ' + loaded.name + '.');
     } catch (e) {
       notice('Recipe unchanged. ' + (e instanceof SyntaxError ? 'Choose a valid JSON file.' : errorText(e)), true);
+    }
+  };
+  select('setup').onchange = () => {
+    const k = select('setup').value;
+    if (k) replace(applySetup(current(), shotPreset(k, current().view.age)));
+    select('setup').value = '';
+  };
+  btn('save-setup').onclick = () => download(jsonBlob(shotSetup(current())), current().sheet.layout + '.nobody-shots.json');
+  btn('load-setup').onclick = () => input('setup-file').click();
+  input('setup-file').onchange = async () => {
+    const f = input('setup-file').files?.[0];
+    input('setup-file').value = '';
+    if (!f) return;
+    try {
+      if (f.size > MAX_BYTES) throw Error('Setup exceeds 16 KiB.');
+      const setup = parseSetup(await f.text());
+      replace(applySetup(current(), setup));
+      notice('Applied shot settings to ' + current().name + '.');
+    } catch (e) {
+      notice('Setup unchanged. ' + (e instanceof SyntaxError ? 'Choose a valid JSON file.' : errorText(e)), true);
     }
   };
   btn('export').onclick = () => exportDialog(mesh, current());

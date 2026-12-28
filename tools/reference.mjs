@@ -2,7 +2,7 @@
 import { parseArgs } from 'node:util';
 import { readFileSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { MAX_BYTES, newId, parseRecipe, validate, resolve } from '../src/identity/recipe.ts';
+import { MAX_BYTES, newId, parseRecipe, parseSetup, applySetup, shotSetup, validate, resolve } from '../src/identity/recipe.ts';
 import { plan, preset, PRESETS } from '../src/identity/shots.ts';
 import { AXES } from '../src/identity/shape.ts';
 import { filename, manifest, sequenceName } from '../src/studio/pack.ts';
@@ -26,6 +26,7 @@ Choose one action (except for --resume)
   --out DIR                Create a new folder with the recipe, manifest, PNGs and OBJ
 
 Optional overrides
+  --setup FILE             Apply saved shot settings before individual overrides
   --duplicate              Issue a fresh ID for a new identity based on the input
   --name TEXT              Display label only
   --seed 0..999999         --variation 0..100         --influence 0..100
@@ -45,10 +46,10 @@ Optional overrides
 
 Use --yaw=-30 or --angles=-45,0,45 for negative values. No network or browser is used.`;
 
-function readRecipe(path) {
+function readRecipe(path, parse = parseRecipe) {
   const s = lstatSync(path);
   if (!s.isFile() || s.size > MAX_BYTES) throw Error('Choose a regular recipe file up to 16 KiB.');
-  return parseRecipe(readFileSync(path, 'utf8'));
+  return parse(readFileSync(path, 'utf8'));
 }
 function integer(value) {
   if (!/^[+-]?\d+$/.test(value)) throw Error('Expected a whole number, got ' + value.slice(0, 40));
@@ -56,7 +57,7 @@ function integer(value) {
 }
 
 export function options(args) {
-  const names = ['input','preset','resume','out','name','seed','variation','influence','shape','iris','pigment','flush',
+  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush',
     'age','yaw','pitch','zoom','lens','light','elevation','fill','finish','background','layout','angles','ages','count','size','labels'];
   const { values: v } = parseArgs({ args, options: { ...Object.fromEntries(names.map(k => [k, { type: 'string' }])),
     duplicate: { type: 'boolean' }, check: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
@@ -69,7 +70,8 @@ export function options(args) {
   if (Boolean(v.input) === Boolean(v.preset)) throw Error('Choose one --input or --preset.');
   if (Boolean(v.check) === Boolean(v.out)) throw Error('Choose --out DIR or --check.');
   if (v.preset && !PRESETS.includes(v.preset)) throw Error('Unknown preset. Choose ' + PRESETS.join(', ') + '.');
-  const r = v.input ? readRecipe(v.input) : preset(v.preset);
+  let r = v.input ? readRecipe(v.input) : preset(v.preset);
+  if (v.setup !== undefined) r = applySetup(r, readRecipe(v.setup, parseSetup));
   if (v.duplicate) r.id = newId();
   for (const k of ['name','iris']) if (v[k] !== undefined) r[k] = v[k];
   for (const k of ['seed','variation','influence','pigment','flush']) if (v[k] !== undefined) r[k] = integer(v[k]);
@@ -116,6 +118,7 @@ export async function exportFiles({ r, dir, resume }, log = console.log) {
   };
   if (!resume) write('identity.nobody.json', json(r));
   write('manifest.json', json(manifest(r, out)));
+  write('setup.nobody-shots.json', json(shotSetup(r)));
   const { buildMesh } = await import('./model.mjs');
   const mesh = buildMesh();
   const current = { title: r.name, person: resolve(r), view: r.view };

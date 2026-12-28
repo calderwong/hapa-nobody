@@ -1,5 +1,5 @@
 import { newId, resolve } from '../identity/recipe.ts';
-import { landmarks, MARKS, measure, type Point, type Reference } from '../identity/reference.ts';
+import { landmarks, MARKS, PROFILE_MARKS, measure, measureProfile, type Point, type Reference } from '../identity/reference.ts';
 import { preset } from '../identity/shots.ts';
 import { camera, render } from './render.ts';
 import { surface } from './surface.ts';
@@ -7,7 +7,7 @@ import type { Mesh } from './model.ts';
 import { source } from './image.ts';
 import { modal, button, el, errorText, imageBlob } from './ui.ts';
 
-const hints = [
+const frontHints = [
   'Use the center of the pupil on your left.', 'Use the center of the pupil on your right.',
   'Mark the widest part of the cheekbone, excluding the ear.', 'Match the height of the first cheek.',
   'Where the side of the jaw turns toward the chin.', 'Use the other corner of the jaw.',
@@ -16,25 +16,54 @@ const hints = [
   'Lowest point of the chin, centered below the mouth.',
 ];
 
+const profileHints = [
+  'Mark the deepest dip where the bridge meets the forehead.',
+  'Mark the leading edge of the upper lip, just above the mouth seam.',
+  'Use the furthest point on the nose, facing either direction.',
+  'Use the most forward part of the chin, below the lower lip.',
+  'Mark the top of the skull. Exclude hair or hats.',
+];
+
 export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) => void) {
-  const { content, close, signal } = modal('Measure a front view', 'measurement');
+  const { content, close, signal } = modal('Measure a reference', 'measurement');
   const file = el('input');
   file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp'; file.hidden = true;
+  const kind = el('select');
+  kind.setAttribute('aria-label', 'Reference orientation');
+  kind.add(new Option('Front · 11 points', 'front'));
+  kind.add(new Option('Profile · 5 points', 'profile'));
+  const orientation = el('label', 'View', 'row field');
+  orientation.append(kind);
+  const instructions = el('p'), privacy = el('p', 'Only the image fingerprint, age, weight and ratios enter the recipe. The editor discards the picture when you close this window.', 'subtle');
+  const help = el('p', '', 'subtle');
+  let marks: readonly string[] = MARKS, hints = frontHints;
   const upload = button('Choose image', () => file.click(), 'primary');
   const practice = button('Try a sample', () => void load(), '');
   const intro = el('div', undefined, 'intro');
   const actions = el('div', undefined, 'actions');
   actions.append(upload, practice);
-  intro.append(el('p', 'Choose a straight-on portrait, drawing, or render you have permission to use. Both eyes, jaw edges and the chin should be visible. Keep the expression neutral.'),
+  intro.append(el('p', 'Use a portrait, drawing or render you have permission to use. Choose a neutral expression and a long lens or orthographic view.'), orientation, instructions,
     actions, el('p','PNG, JPEG or WebP · 8 MiB · 16 megapixels maximum', 'subtle'),
-    el('p','Only the image fingerprint, age, weight and five ratios enter the recipe. The editor discards the picture when you close this window.', 'subtle'));
+    privacy);
   const body = el('div', undefined, 'mark-body'), tools = el('div', undefined, 'mark-tools');
   const canvas = el('canvas'), original = el('canvas');
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'Mark the indicated point. Use arrow keys to move and Enter to place.');
   body.hidden = true;
   const next = el('h2'), count = el('div', '', 'eyebrow'), hint = el('p'), progress = el('progress');
-  progress.max = MARKS.length;
+  const updateKind = () => {
+    const side = kind.value === 'profile';
+    marks = side ? PROFILE_MARKS : MARKS;
+    hints = side ? profileHints : frontHints;
+    progress.max = marks.length;
+    instructions.className = 'subtle';
+    instructions.textContent = side
+      ? 'Use a true side view with the crown visible. This guides nose and chin projection and forehead height. Hair over the crown can bias the fit.'
+      : 'Keep both eyes and the full jaw in view. This guides the widths of the face, jaw, nose and mouth plus chin length.';
+    help.textContent = (side ? 'Either facing direction works. ' : 'Left and right are as you see the image. ') + 'Drag a placed mark to correct it.';
+  };
+  kind.onchange = updateKind;
+  updateKind();
   const ageInput = el('input'), ageLabel = el('label', 'Age in image', 'row field');
   ageInput.type = 'number'; ageInput.min = '8'; ageInput.max = '90'; ageInput.value = String(age);
   ageLabel.append(ageInput);
@@ -47,14 +76,15 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
   const apply = button('Use measurements', () => {
     try {
       if (!ageInput.value || !ageInput.validity.valid) throw Error('Enter the age shown, from 8 to 90.');
-      const ratios = measure(points);
-      accept({ id: newId(), sha256: sha, age: ageInput.valueAsNumber, weight: 100, ratios });
+      const meta = { id: newId(), sha256: sha, age: ageInput.valueAsNumber, weight: 100 };
+      accept(kind.value === 'profile' ? { ...meta, kind: 'profile', ratios: measureProfile(points) }
+        : { ...meta, ratios: measure(points) });
       close();
     } catch (e) { error.textContent = errorText(e); }
   }, 'primary wide');
   const row = el('div', undefined, 'row');
   row.append(back, clear);
-  tools.append(count, progress, next, hint, el('p', 'Left and right are as you see the image. Select a placed mark to move it.', 'subtle'),
+  tools.append(count, progress, next, hint, help,
     row, guide, ageLabel, apply);
   body.append(canvas, tools);
   content.append(file, intro, body, error);
@@ -74,7 +104,7 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
       ctx.beginPath(); ctx.arc(x, y, 1.2 * k, 0, Math.PI * 2); ctx.fillStyle = '#051321'; ctx.fill();
     };
     for (const p of points) tick(p, false);
-    if (targets.length && points.length < MARKS.length) {
+    if (targets.length && points.length < marks.length) {
       const [x, y] = targets[points.length];
       ctx.beginPath(); ctx.arc(x, y, 9 * k, 0, Math.PI * 2); ctx.lineWidth = 1.5 * k; ctx.strokeStyle = '#00f3ff'; ctx.stroke();
     }
@@ -86,27 +116,28 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
   function update() {
     error.textContent = '';
     const i = points.length;
-    count.textContent = i + ' of ' + MARKS.length + ' points';
+    count.textContent = i + ' of ' + marks.length + ' points';
     progress.value = i;
-    next.textContent = MARKS[i] ?? 'Review the marks';
+    next.textContent = marks[i] ?? 'Review the marks';
     hint.textContent = hints[i] ?? 'Check the image age and positions before applying the fit.';
     clear.disabled = back.disabled = i === 0;
     guide.hidden = !targets.length;
-    apply.disabled = i !== MARKS.length;
+    apply.disabled = i !== marks.length;
     cursor = undefined;
     draw();
   }
   async function load(blob?: Blob) {
     error.textContent = '';
-    upload.disabled = practice.disabled = true;
+    upload.disabled = practice.disabled = kind.disabled = true;
     try {
       if (!blob) {
         const r = preset('Sen'), who = resolve(r);
-        const view = { ...r.view, yaw: 0, lens: 0, light: -20, fill: 55 };
+        const profile = kind.value === 'profile';
+        const view = { ...r.view, yaw: profile ? 90 : 0, lens: 0, light: profile ? 50 : -20, fill: 55 };
         const image = render(surface(mesh, who, view.age), view, 640);
         const c = camera(view, image.width, image.height);
-        const marks = c.project(c.rotate(landmarks(view.age, who.shape), true));
-        targets = MARKS.map((_, i) => [marks[3 * i] + .5, marks[3 * i + 1] + .5]);
+        const projected = c.project(c.rotate(landmarks(view.age, who.shape, profile), true));
+        targets = marks.map((_, i) => [projected[3 * i] + .5, projected[3 * i + 1] + .5]);
         ageInput.value = String(view.age);
         blob = await imageBlob(image);
       } else targets = [];
@@ -120,7 +151,7 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
     } catch (e) {
       error.textContent = errorText(e);
     } finally {
-      upload.disabled = practice.disabled = false;
+      upload.disabled = practice.disabled = kind.disabled = false;
     }
   }
   file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (f) void load(f); };
@@ -134,7 +165,7 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
     if (!e.isPrimary || e.button !== 0) return;
     const p = position(e);
     dragging = points.findIndex(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 8 * canvas.width / canvas.clientWidth);
-    if (dragging < 0 && points.length < MARKS.length) dragging = points.length;
+    if (dragging < 0 && points.length < marks.length) dragging = points.length;
     if (dragging < 0) return;
     canvas.setPointerCapture(e.pointerId);
     points[dragging] = p;
@@ -150,7 +181,7 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Backspace'].includes(e.key)) return;
     e.preventDefault();
     if (e.key === 'Backspace') { points.pop(); update(); return; }
-    if (points.length >= MARKS.length) return;
+    if (points.length >= marks.length) return;
     const [x, y] = cursor ?? targets[points.length] ?? [canvas.width * .5, canvas.height * .5];
     if (e.key === 'Enter') { points.push([x, y]); update(); return; }
     const step = e.shiftKey ? 10 : 1;

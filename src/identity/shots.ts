@@ -1,4 +1,4 @@
-import { original, resolve, validate, type Recipe, type View, type Identity } from './recipe.ts';
+import { original, resolve, validate, shotSetup, type Recipe, type View, type Identity } from './recipe.ts';
 
 export interface Shot {
   title: string;
@@ -78,4 +78,33 @@ export function preset(name: typeof PRESETS[number]): Recipe {
     r.pigment = 73;
   }
   return r;
+}
+
+/** Starting points for the same production task across a cast. No identity
+ * data is read or returned. Only an explicit setup file overrides the age. */
+export function shotPreset(key: string, age: number) {
+  const setup = shotSetup(original()), { view, sheet } = setup;
+  view.age = age;
+  switch (key) {
+    case 'portrait': break;
+    case 'sculpt':
+      Object.assign(view, { lens: 0, finish: 'clay', background: 'paper', light: -30, fill: 46 });
+      sheet.angles = [-90, 0, 90, 180];
+      break;
+    case 'progression':
+      Object.assign(view, { yaw: -18, lens: 105, fill: 54 });
+      sheet.layout = 'ages';
+      break;
+    case 'relight':
+      Object.assign(view, { yaw: 15, elevation: 20, fill: 13 });
+      sheet.layout = 'lights';
+      sheet.angles = [-115, -60, 0, 60, 115];
+      break;
+    case 'technical':
+      Object.assign(view, { lens: 0, finish: 'normals', background: 'clear' });
+      sheet.labels = false;
+      break;
+    default: throw Error('Unknown shot preset.');
+  }
+  return setup;
 }

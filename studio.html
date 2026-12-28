@@ -42,7 +42,7 @@
         <div id="ref-items"></div>
         <button class="dashed" id="add">＋ &nbsp; Add reference</button>
         <div id="mix"></div>
-        <p class="subtle" id="ref-info">Mark a front view to guide five proportions. Images stay on this device.</p>
+        <p class="subtle" id="ref-info">Mark a front view or profile to guide proportions. Images stay on this device.</p>
       </section>
       <section class="detail">
         <button class="wide" id="open-detail">Open simulation <span aria-hidden="true">↗</span></button>
@@ -51,26 +51,28 @@
     </aside>
 
     <article class="workspace" aria-label="Portrait preview and sheet">
-      <div class="toolbar">
-        <select id="finish" aria-label="Render style">
-          <option value="portrait">Portrait</option><option value="clay">Clay</option>
-          <option value="wire">Wireframe</option><option value="depth">Depth</option><option value="normals">Normals</option>
-        </select>
-        <button id="compare" aria-pressed="false" title="Compare with the original at this age">Compare original</button>
-        <button id="center" aria-label="Reset camera" title="Reset camera" class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
-      </div>
-      <div id="stage" data-bg="slate">
-        <div class="portrait">
-          <canvas id="preview" width="480" height="600" tabindex="0" role="img" aria-label="Interactive 3D portrait. Drag or use the arrow keys to rotate."></canvas>
-          <span class="corners"></span>
-          <div class="stamp" id="original-tag" hidden>Original · preview only</div>
+      <div class="viewbox">
+        <div class="toolbar">
+          <select id="finish" aria-label="Render style">
+            <option value="portrait">Portrait</option><option value="clay">Clay</option>
+            <option value="wire">Wireframe</option><option value="depth">Depth</option><option value="normals">Normals</option>
+          </select>
+          <button id="compare" aria-pressed="false" title="Compare with the original at this age">Compare original</button>
+          <button id="center" aria-label="Reset camera" title="Reset camera" class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
         </div>
-        <div id="loading" role="status">Preparing the head…</div>
-      </div>
-      <div class="orbit">
-        <output id="pose" class="mono"></output>
-        <span class="subtle">Drag to rotate</span>
-        <div class="angles"><button data-turn="-90" title="Left profile">−90°</button><button data-turn="0">Front</button><button data-turn="90" title="Right profile">+90°</button></div>
+        <div id="stage" data-bg="slate">
+          <div class="portrait">
+            <canvas id="preview" width="480" height="600" tabindex="0" role="img" aria-label="Interactive 3D portrait. Drag or use the arrow keys to rotate."></canvas>
+            <span class="corners"></span>
+            <div class="stamp" id="original-tag" hidden>Original · preview only</div>
+          </div>
+          <div id="loading" role="status">Preparing the head…</div>
+        </div>
+        <div class="orbit">
+          <output id="pose" class="mono"></output>
+          <span class="subtle">Drag to rotate</span>
+          <div class="angles"><button data-turn="-90" title="Left profile">−90°</button><button data-turn="0">Front</button><button data-turn="90" title="Right profile">+90°</button></div>
+        </div>
       </div>
       <section class="strip">
         <div class="row">
@@ -109,6 +111,14 @@
       </section>
       <section id="sheet" role="tabpanel" aria-labelledby="tab-sheet" hidden>
         <h2>Reference sheet</h2>
+        <select id="setup" aria-label="Shot presets">
+          <option value="">Apply a shot preset…</option>
+          <option value="portrait">Portrait turnaround</option>
+          <option value="sculpt">Orthographic sculpture</option>
+          <option value="progression">Age comparison</option>
+          <option value="relight">Studio lighting</option>
+          <option value="technical">Surface normals</option>
+        </select>
         <p class="subtle" id="sheet-tip"></p>
         <div id="sequence"></div>
         <div id="count"></div>
@@ -117,6 +127,10 @@
         <label class="check"><input type="checkbox" id="labels">Include captions</label>
         <div class="metrics" id="dimensions"></div>
         <button id="save-sheet" class="primary wide">Export sheet PNG</button>
+        <h3>Reuse across identities</h3>
+        <div class="row setup-actions"><button id="load-setup">Load setup</button><button id="save-setup">Save setup</button></div>
+        <input type="file" id="setup-file" accept=".nobody-shots.json,.json,application/json" hidden>
+        <p class="subtle">A setup holds age, camera, lighting, style and sheet settings. Loading one keeps this face and its measurements.</p>
         <p class="subtle">For individual shots and settings, choose the reference pack under Export.</p>
       </section>
     </aside>

@@ -1,5 +1,5 @@
 import { AXES, shapeFrom, type Shape } from './shape.ts';
-import { FIT_KEYS, LIMITS, fit, type Ratios, type Reference } from './reference.ts';
+import { FIT_KEYS, LIMITS, PROFILE_KEYS, PROFILE_LIMITS, fit, type Reference } from './reference.ts';
 
 export const SCHEMA = 'hapa-nobody/identity@1';
 export const MAX_BYTES = 16384;
@@ -63,7 +63,7 @@ export function signedNoise(seed: number, name: string): number {
   return ((state ^ (state >>> 16)) >>> 0) / 2147483648 - 1;
 }
 export function resolve(r: Recipe): Identity {
-  const target = fit(r.references).shape;
+  const { shape: target, keys } = fit(r.references);
   const w = r.references.some(ref => ref.weight > 0) ? r.influence / 100 : 0;
   // A manual adjustment can always reach either limit. Zero leaves the
   // seed/reference blend alone. Unobserved axes retain their seeded values.
@@ -74,7 +74,7 @@ export function resolve(r: Recipe): Identity {
   }
   return {
     seed: r.seed, iris: r.iris,
-    shape: shapeFrom(k => adjusted(k, r.shape[k], FIT_KEYS.some(a => a === k) ? target[k] : undefined)),
+    shape: shapeFrom(k => adjusted(k, r.shape[k], keys.some(a => a === k) ? target[k] : undefined)),
     pigment: adjusted('pigment', r.pigment),
     flush: adjusted('flush', r.flush),
   };
@@ -111,13 +111,20 @@ function list(x: unknown, key: string, min: number, max: number) {
 }
 function readReference(value: unknown, i: number): Reference {
   const path = 'references[' + i + ']';
-  const p = object(value, ['id', 'age', 'sha256', 'weight', 'ratios'], path);
+  const tagged = !!value && typeof value === 'object' && Object.hasOwn(value, 'kind');
+  const p = object(value, ['id', 'age', 'sha256', 'weight', 'ratios', ...(tagged ? ['kind'] : [])], path);
+  const kind = tagged ? option(p.kind, 'reference kind', ['profile', 'front'] as const) : 'front';
   if (typeof p.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(p.sha256)) fail(path, 'has an invalid source digest.');
-  const data = object(p.ratios, FIT_KEYS, path + '.ratios');
-  const ratios = {} as Ratios;
-  for (const k of FIT_KEYS) ratios[k] = number(data[k], path + '.' + k, LIMITS[k][0], LIMITS[k][1], false);
-  return { id: uuid(p.id, path + '.id'), sha256: p.sha256, age: number(p.age, path + '.age', 8, 90),
-    weight: number(p.weight, path + '.weight', 0, 100), ratios };
+  const meta = { id: uuid(p.id, path + '.id'), sha256: p.sha256, age: number(p.age, path + '.age', 8, 90),
+    weight: number(p.weight, path + '.weight', 0, 100) };
+  function ratios<K extends string>(keys: readonly K[], limits: Record<K, [number,number]>) {
+    const data = object(p.ratios, keys, path + '.ratios');
+    const values = {} as Record<K,number>;
+    for (const k of keys) values[k] = number(data[k], path + '.' + k, limits[k][0], limits[k][1], false);
+    return values;
+  }
+  if (kind === 'profile') return { ...meta, kind, ratios: ratios(PROFILE_KEYS, PROFILE_LIMITS) };
+  return { ...meta, ...(tagged ? { kind } : {}), ratios: ratios(FIT_KEYS, LIMITS) };
 }
 const IDENTITY_KEYS = ['seed', 'shape', 'pigment', 'flush', 'iris'] as const;
 function readIdentity(p: Record<string, unknown>, resolved: boolean): Identity {
@@ -135,10 +142,20 @@ export function validate(input: unknown): Recipe {
   if (p.schema !== SCHEMA) fail('Schema', 'is unsupported. Expected ' + SCHEMA + '.');
   if (typeof p.name !== 'string' || !p.name.trim() || p.name.length > 48 || /[\u0000-\u001f\u007f]/.test(p.name))
     fail('Name', 'must contain 1–48 printable characters.');
-  if (!Array.isArray(p.references) || p.references.length > MAX_REFERENCES) fail('References', 'can contain at most four front views.');
+  if (!Array.isArray(p.references) || p.references.length > MAX_REFERENCES) fail('References', 'can contain at most four views.');
   const references = p.references.map(readReference);
   const id = uuid(p.id, 'id');
   if (new Set([id, ...references.map(r => r.id)]).size !== 1 + references.length) fail('IDs', 'must be unique.');
+  return {
+    schema: SCHEMA, id, name: p.name, ...readIdentity(p, false),
+    references, variation: number(p.variation, 'variation', 0, 100), influence: number(p.influence, 'influence', 0, 100),
+    ...readSetup(p),
+  };
+}
+
+export const SETUP_SCHEMA = 'hapa-nobody/shots@1';
+export type Setup = Pick<Recipe, 'view' | 'sheet'> & { schema: typeof SETUP_SCHEMA };
+function readSetup(p: Record<string, unknown>): Pick<Recipe, 'view' | 'sheet'> {
   const view = object(p.view, [...Object.keys(VIEW_LIMITS), 'finish', 'background'], 'view');
   const numeric = {} as NumericView;
   for (const key of Object.keys(VIEW_LIMITS) as (keyof NumericView)[]) {
@@ -149,17 +166,30 @@ export function validate(input: unknown): Recipe {
   const sheet = object(p.sheet, ['angles', 'ages', 'layout', 'count', 'size', 'labels'], 'sheet');
   if (typeof sheet.labels !== 'boolean') fail('Labels', 'must be true or false.');
   return {
-    schema: SCHEMA, id, name: p.name, ...readIdentity(p, false),
-    references, variation: number(p.variation, 'variation', 0, 100), influence: number(p.influence, 'influence', 0, 100),
     view: { ...numeric, finish: option(view.finish, 'finish', FINISH), background: option(view.background, 'background', BACKDROP) },
     sheet: { layout: option(sheet.layout, 'layout', LAYOUTS), angles: list(sheet.angles, 'angles', -180, 180),
       ages: list(sheet.ages, 'ages', 8, 90), count: number(sheet.count, 'count', 2, 8),
       size: option(sheet.size, 'size', [384, 640, 1024]), labels: sheet.labels },
   };
 }
+
+export function shotSetup(recipe: Recipe): Setup {
+  return { schema: SETUP_SCHEMA, ...readSetup({ view: recipe.view, sheet: recipe.sheet }) };
+}
+function boundedJSON(text: string): unknown {
+  if (text.length > MAX_BYTES || new TextEncoder().encode(text).length > MAX_BYTES) fail('File', 'exceeds 16 KiB.');
+  return JSON.parse(text);
+}
+export function parseSetup(text: string): Setup {
+  const p = object(boundedJSON(text), ['schema', 'view', 'sheet'], 'setup');
+  if (p.schema !== SETUP_SCHEMA) fail('Setup', 'is unsupported. Expected ' + SETUP_SCHEMA + '.');
+  return { schema: SETUP_SCHEMA, ...readSetup(p) };
+}
+export function applySetup(recipe: Recipe, setup: Setup): Recipe {
+  return validate({ ...recipe, view: setup.view, sheet: setup.sheet });
+}
 export function parseRecipe(text: string): Recipe {
-  if (text.length > MAX_BYTES || new TextEncoder().encode(text).length > MAX_BYTES) fail('Recipe', 'exceeds 16 KiB.');
-  return validate(JSON.parse(text));
+  return validate(boundedJSON(text));
 }
 
 // Only resolved, bounded renderer numbers cross to the simulation. Never pass a

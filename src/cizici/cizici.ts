@@ -343,8 +343,35 @@ export class Cizici {
   }
   /** FOTOĞRAF: zaman donuk, n kare, PNG. `boy` ekrandan başka olabilir (ör. baskı için 2400×3000); sonra ekran boyuna ve kademesine döner. */
   async foto(s: Sahne, n = 256, boy?: [number, number], ilerle?: (i: number) => void): Promise<Blob> {
-    const b = this.a.boy, q = this.nt, baska = q.olcek !== 1 || (boy && (boy[0] !== b[0] || boy[1] !== b[1])); if (baska) { this.nt = NITELIK[0]; this.a.boy = boy ?? b; this.ekranKur(); }
-    await this.portre(s, n, 32, 1, ilerle); const t = this.k.sonuc as GPUTexture, v = new Uint8ClampedArray(await this.g.dokuOku(t, 4)); for (let i = 3; i < v.length; i += 4) v[i] = 255; const c = new OffscreenCanvas(t.width, t.height); c.getContext('2d')!.putImageData(new ImageData(v, t.width, t.height), 0, 0); if (baska) { this.nt = q; this.a.boy = b; this.ekranKur(); } return c.convertToBlob({ type: 'image/png' });
+    const frames = await this.fotoDizisi([s], n, boy, (_, i) => ilerle?.(i));
+    return frames[0];
+  }
+
+  /** One allocation for all views of a frozen pose. Always restore the live
+   * buffers, resolution and quality, even if a readback or PNG encode fails. */
+  async fotoDizisi(scenes: readonly Sahne[], n: number, boy?: [number, number],
+                   progress?: (view: number, sample: number) => void, stopped?: () => boolean) {
+    const b = this.a.boy, q = this.nt;
+    const resize = q.olcek !== 1 || (boy && (boy[0] !== b[0] || boy[1] !== b[1]));
+    const frames: Blob[] = [];
+    try {
+      if (resize) { this.nt = NITELIK[0]; this.a.boy = boy ?? b; this.ekranKur(); }
+      for (let index = 0; index < scenes.length; index++) {
+        if (stopped?.()) break;
+        progress?.(index, 0);
+        await this.portre(scenes[index], n, 32, 1, i => progress?.(index, i + 1));
+        if (stopped?.()) break;
+        const t = this.k.sonuc as GPUTexture;
+        const v = new Uint8ClampedArray(await this.g.dokuOku(t, 4));
+        for (let i = 3; i < v.length; i += 4) v[i] = 255;
+        const canvas = new OffscreenCanvas(t.width, t.height);
+        canvas.getContext('2d')!.putImageData(new ImageData(v, t.width, t.height), 0, 0);
+        frames.push(await canvas.convertToBlob({ type: 'image/png' }));
+      }
+      return frames;
+    } finally {
+      if (resize) { this.nt = q; this.a.boy = b; this.ekranKur(); }
+    }
   }
 }
 

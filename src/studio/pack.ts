@@ -9,7 +9,7 @@ export const sequenceName = (i: number) => 'view-' + String(i + 1).padStart(2, '
 export function manifest(r: Recipe, out: Plan) {
   const { shots, ...sheet } = out;
   return {
-    schema: 'hapa-nobody/references@1', identity: r.id, recipe: 'identity.nobody.json',
+    schema: 'hapa-nobody/references@1', identity: r.id, recipe: 'identity.nobody.json', setup: 'setup.nobody-shots.json',
     renderer: 'studio-cpu-v1', sheet: { ...sheet, file: 'sheet.png' },
     frames: shots.map((s, i) => ({
       ...s, file: sequenceName(i), x: i % out.columns * out.scale,

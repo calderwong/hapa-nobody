@@ -1,32 +1,164 @@
-/** Pull a single clean, presented frame from the existing renderer on request.
- * Keep the source page's normal interface unchanged outside a studio launch. */
-export function captureControl(readFrame: () => Promise<unknown>, seed: number) {
-  const control = document.createElement('button');
-  control.id = 'save-frame';
-  control.hidden = true;
-  control.textContent = 'Save frame PNG';
-  control.title = 'Save the detailed viewer image without the controls';
-  control.style.cssText = 'position:fixed;z-index:3;top:calc(env(safe-area-inset-top) + 14px);left:50%;transform:translateX(-50%);border:1px solid #f6c96d75;border-radius:7px;padding:8px 12px;background:#101927db;color:#f6d697;font:500 13px system-ui;cursor:pointer';
-  control.onclick = async () => {
-    if (control.disabled) return;
-    control.disabled = true;
-    control.textContent = 'Saving…';
+import { detailShots, type DetailedViews } from '../identity/detail.ts';
+import { applySetup, original, type Identity, type Setup } from '../identity/recipe.ts';
+import { plan } from '../identity/shots.ts';
+import { emptySheet, place } from '../studio/print.ts';
+import { sequenceName, zip } from '../studio/pack.ts';
+import { icYas } from '../yas/yas.ts';
+
+type Command = (op: string, ...params: unknown[]) => Promise<unknown>;
+type TurnOutput = { images: Blob[]; age: number };
+function save(blob: Blob, filename: string) {
+  const a = document.createElement('a');
+  a.download = filename;
+  a.href = URL.createObjectURL(blob);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+function shownAge(age: number) {
+  let closest = 8;
+  for (let i = 9; i <= 90; i++) if (Math.abs(icYas(i) - age) < Math.abs(icYas(closest) - age)) closest = i;
+  return closest;
+}
+
+// Use the same captions, ordering and bounding rules as the editor. Preserve
+// full resolution in the individual files when a wide sheet needs smaller tiles.
+async function contactSheet(images: Blob[], setup: Setup, stopped: () => boolean) {
+  const layout = plan(applySetup(original(), setup));
+  const sheet = emptySheet(layout);
+  const c = document.createElement('canvas');
+  c.width = layout.scale;
+  c.height = layout.scale * 1.25;
+  const context = c.getContext('2d', { willReadFrequently: true })!;
+  for (let i = 0; i < images.length; i++) {
+    if (stopped()) return;
+    const bmp = await createImageBitmap(images[i]);
     try {
-      const frame = await readFrame();
-      if (!(frame instanceof Blob) || frame.type !== 'image/png') throw Error('No detailed frame.');
-      const a = document.createElement('a');
-      a.download = 'nobody-' + seed + '-frame.png';
-      a.href = URL.createObjectURL(frame);
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-      control.textContent = 'Save frame PNG';
-    } catch (e) {
-      control.textContent = 'Capture failed · retry';
-      console.error(e);
-    } finally {
-      control.disabled = false;
-    }
+      context.drawImage(bmp, 0, 0, c.width, c.height);
+      const tile = context.getImageData(0, 0, c.width, c.height);
+      place(sheet, layout, i, tile);
+    } finally { bmp.close(); }
+  }
+  c.width = sheet.width; c.height = sheet.height;
+  context.putImageData(new ImageData(sheet.data, c.width, c.height), 0, 0);
+  const png = await new Promise<Blob>((resolve, reject) => c.toBlob(b => {
+    if (b) resolve(b);
+    else reject(Error('Could not encode the detailed sheet.'));
+  }, 'image/png'));
+  c.width = c.height = 1;
+  return { png, width: sheet.width, height: sheet.height, scale: layout.scale, labelHeight: layout.labelHeight };
+}
+
+/** Active only for studio launches. A single readback saves the current frame.
+ * A set is an explicit, bounded request to the same renderer on the same tab. */
+export function captureControl(command: Command, person: Identity, config?: DetailedViews) {
+  const root = document.createElement('div');
+  const style = document.createElement('style');
+  root.id = 'save-frame';
+  root.hidden = true;
+  style.textContent = `
+    #save-frame { position: fixed; z-index: 3; top: calc(env(safe-area-inset-top) + 14px);
+      left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; }
+    #save-frame button, #save-frame output:not(:empty), #save-frame dialog {
+      border: 1px solid #f6c96d75; border-radius: 7px; padding: 8px 12px;
+      background: #101927eb; color: #f6d697; font: 500 13px system-ui; }
+    #save-frame button { cursor: pointer; margin: 0 2px; }
+    #save-frame button:disabled { opacity: .6; cursor: wait; }
+    #save-frame output:not(:empty) { display: block; max-width: 70vw; white-space: normal; margin: 5px auto; }
+    #save-frame dialog { padding: 20px; white-space: normal; line-height: 1.6; max-width: 80vw; }
+    #save-frame dialog::backdrop { background: #05091177; }
+    #save-frame progress { display: block; width: 100%; margin: 14px auto; accent-color: #f6c96d; }
+    @media(max-width: 420px) { #save-frame button { padding: 8px 6px; font-size: 11px; } }
+  `;
+  const frame = document.createElement('button'), series = document.createElement('button');
+  const status = document.createElement('output');
+  const dialog = document.createElement('dialog'), message = document.createElement('div');
+  const progress = document.createElement('progress'), cancel = document.createElement('button');
+  dialog.setAttribute('aria-label', 'Detailed references');
+  frame.textContent = 'Save frame PNG';
+  frame.title = 'Save the detailed viewer image without the controls';
+  const lock = (busy: boolean) => { frame.disabled = series.disabled = busy; };
+  const report = (e: unknown) => {
+    status.textContent = e instanceof Error ? e.message.split('\n')[0].slice(0, 160) : 'Capture failed.';
   };
-  document.body.append(control);
-  return control;
+  frame.onclick = async () => {
+    if (frame.disabled) return;
+    lock(true);
+    status.textContent = '';
+    try {
+      const image = await command('resim');
+      if (!(image instanceof Blob) || image.type !== 'image/png') throw Error('No detailed frame.');
+      save(image, 'nobody-' + person.seed + '-frame.png');
+    } catch (e) { report(e); } finally { lock(false); }
+  };
+  root.append(style, frame);
+  if (config) {
+    const shots = detailShots(config), size = config.setup.sheet.size;
+    series.textContent = shots.length + (config.setup.sheet.layout === 'lights' ? ' lights' : ' angles') + ' ZIP';
+    series.title = 'Freeze this expression and render ' + size + ' px stills at ' + config.samples + ' samples each';
+    dialog.append(message, progress, cancel);
+    root.append(series, dialog);
+    let cancelled = false;
+    const requestStop = () => {
+      cancelled = true;
+      cancel.disabled = true;
+      message.textContent = 'Stopping after this view…';
+      void command('cancelViews').catch(report);
+    };
+    dialog.oncancel = e => { e.preventDefault(); requestStop(); };
+    cancel.onclick = requestStop;
+    series.onclick = async () => {
+      if (series.disabled) return;
+      lock(true);
+      cancel.disabled = cancelled = false;
+      cancel.textContent = 'Cancel';
+      status.textContent = '';
+      message.textContent = 'Preparing detailed views…';
+      progress.max = shots.length * config.samples;
+      progress.value = 0;
+      dialog.showModal();
+      try {
+        const result = await command('referenceViews', JSON.stringify(config)) as TurnOutput | null;
+        if (!result || cancelled) return;
+        if (result.images.length !== shots.length) throw Error('The requested set did not finish.');
+        const files = new Map<string, Blob>();
+        result.images.forEach((image,i) => files.set(sequenceName(i), image));
+        const age = shownAge(result.age);
+        const setup = structuredClone(config.setup);
+        setup.view.age = age;
+        setup.sheet.ages = [age];
+        message.textContent = 'Assembling the sheet…';
+        const sheet = await contactSheet(result.images, setup, () => cancelled);
+        if (!sheet || cancelled) return;
+        files.set('sheet.png', sheet.png);
+        files.set('setup.nobody-shots.json', new Blob([JSON.stringify(setup, null, 2) + '\n'], { type: 'application/json' }));
+        const info = {
+          schema: 'hapa-nobody/detail@1', renderer: 'WebGPU', person, age, internalAge: result.age,
+          width: size, height: size * 1.25, samples: config.samples,
+          setup: 'setup.nobody-shots.json',
+          sheet: { file: 'sheet.png', width: sheet.width, height: sheet.height, scale: sheet.scale, labelHeight: sheet.labelHeight },
+          frames: shots.map((shot,i) => ({ file: sequenceName(i), ...shot })),
+        };
+        files.set('manifest.json', new Blob([JSON.stringify(info, null, 2) + '\n'], { type: 'application/json' }));
+        message.textContent = 'Packing PNG files…';
+        const archive = await zip(files);
+        if (!cancelled) save(archive, 'nobody-' + person.seed + '-age-' + age + '-detailed.zip');
+      } catch (e) { report(e); }
+      finally {
+        if (cancelled) status.textContent = 'Capture cancelled.';
+        dialog.close();
+        lock(false);
+      }
+    };
+  }
+  root.append(status);
+  document.body.append(root);
+  return {
+    show(ages: boolean) { root.hidden = false; series.hidden = !ages; },
+    update(view: number, sample: number) {
+      if (!config || !dialog.open || cancel.disabled) return;
+      progress.value = view * config.samples + sample;
+      message.textContent = 'View ' + (view + 1) + ' of ' + config.setup.sheet.angles.length +
+        ' · ' + sample + ' / ' + config.samples + ' samples';
+    },
+  };
 }

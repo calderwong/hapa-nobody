@@ -10,7 +10,8 @@ import { type AgizEk, agizEki, type AgizKapali, agizKapali } from '../agiz/ek.ts
 import type { Agiz } from '../agiz/kur.ts';
 import { type Kaynaklar, SAAT } from '../cizici/boru.ts';
 import { type Ek, SAHNE } from '../cizici/cizici.ts';
-import { HEDEF, HEYKEL, type Isik, type Kamera, kameraYani, STUDYO } from '../cizici/studyo.ts';
+import { detailShots, readDetailed } from '../identity/detail.ts';
+import { kamera, HEDEF, HEYKEL, type Isik, type Kamera, kameraYani, STUDYO } from '../cizici/studyo.ts';
 import TEMEL from '../cizici/temel.wgsl?raw';
 import { DERI_DUZEN, deriKod, type Kokler } from '../doku/deri.ts'; import { yasKabartOnden } from '../hucre/yaskabart.ts'; import { Kil } from '../kil/kil.ts';
 import { deriIscide, deriTopla } from '../doku/hazir.ts';
@@ -195,6 +196,48 @@ class Sahne {
     return () => { if (this.c.z.ustOnce === is) { this.c.z.ustOnce = null; const e = g.d.createCommandEncoder(); is(e); g.d.queue.submit([e.finish()]); }
       if (soz) this.okuma = soz().then(({ yer, u }) => eller.forEach((s, i) => { if (s) el.geldi(i, s.kim, yer[1 + i], u, y.kafa.bolge, y.kafa.cene); }), () => {}); };
   }
+  // The interactive scene stays resident. Skip its time steps while the
+  // existing still-photo pipeline samples one expression from several cameras.
+  private capturing = false;
+  cancelViews = false;
+  async referenceViews(settings: string) {
+    const config = readDetailed(settings);
+    if (this.capturing || this.dur || this.olu || !this.yas || this.elle) throw Error('Wait for the simulation to become active.');
+    if (this.ilkGoruntu) throw Error('The final skin shaders are still loading. Try again shortly.');
+    this.capturing = true;
+    this.cancelViews = false;
+    const age = this.yas.yas;
+    try {
+      await this.g.d.queue.onSubmittedWorkDone();
+      await this.okuma;
+      const size = config.setup.sheet.size;
+      const scenes = detailShots(config).map(shot => {
+        const distance = shot.lens ? .319 * shot.lens / 36 : 4;
+        const k = kamera({ yan: -shot.yaw, yukari: -shot.pitch, uzak: distance, hedef: [0, .004, .016],
+          yukseklik: .319 * 100 / shot.zoom, odak: distance - .06, f: 16 });
+        // The live head and camera both move. Express each view relative to the
+        // current head transform rather than the animated world origin.
+        k.hedef = ekle(uygula(this.M, k.hedef), this.T);
+        k.goz = ekle(uygula(this.M, k.goz), this.T);
+        const lights = STUDYO({ ...HEYKEL, yan: shot.light, yukari: shot.elevation, dolgu: .4 * shot.fill / 100 }, kameraYani(k));
+        return SAHNE({ kamera: k, poz: POZ, pozlama: POZLAMA, isik: siperle(lights, this.M, this.T), fon: 1 });
+      });
+      const stopped = () => this.cancelViews || this.olu || this.dur;
+      const images = await this.c.z.fotoDizisi(scenes, config.samples, [size, size * 1.25],
+        (view, sample) => yolla({ t: 'viewProgress', view, sample }), stopped);
+      return stopped() ? null : { images, age };
+    } finally {
+      this.capturing = false;
+      this.once = 0;
+      this.onceTazele = 0;
+      if (!this.olu) {
+        this.boyut(...boyutlar);
+        this.c.z.kipirdadi();
+      }
+    }
+  }
+  get exporting() { return this.capturing; }
+
   // --- gerçek saat
   private once = 0; private ucan = 0; private dur = false; readonly olcum = { /** kırpılmamış kare aralığı */ ara: [] as number[], kare: [] as number[], kart: [] as number[], islemci: [] as number[], /** 60 ms'yi aşan aralıklar: [ms, bittiği an, önceki karenin işlemci payı ve kart süresi, nitelik] */ uzun: [] as number[][], acik: false };
   /** İlk 20 sn'nin 35 ms'yi aşan aralıkları: [ms, bittiği an, önceki karenin işlemci payı ve kart süresi, nitelik]. */ readonly uzunlar: number[][] = []; private islemciSon = 0; private kartSon = 0; /** İlk 20 sn, saniye saniye: karelerin kart süresi ve nitelik kademesi. */ readonly saniyeler: { kart: number[]; kademe: number; kare: number }[] = [];
@@ -204,7 +247,7 @@ class Sahne {
   /** `acilis`: döngü başlamadan önceki deneme kareleri beklenirken de. */ durt(acilis = this.durtAcilis): void { if (!DURT) return; this.durtAcilis = acilis; this.durtme ||= setInterval(() => { if (this.durtAcilis || this.ucan > 0) this.g.d.queue.submit([]); else { clearInterval(this.durtme); this.durtme = 0; } }, 4); }
   /** Sıradaki tazelemeyi ister (araç kolu `tazeleme` başka hızda ekran taklit eder). */ iste: (f: (t: number) => void) => void = (f) => void requestAnimationFrame(f);
   dongu = (simdi: number): void => {
-    if (this.dur) return; this.iste(this.dongu); this.tempo.tazele(simdi - this.onceTazele); this.onceTazele = simdi; if (this.ucan >= 2 || !this.tempo.sira(simdi - this.once)) return;
+    if (this.dur) return; this.iste(this.dongu); if (this.capturing) return; this.tempo.tazele(simdi - this.onceTazele); this.onceTazele = simdi; if (this.ucan >= 2 || !this.tempo.sira(simdi - this.once)) return;
     const ham = this.once ? (simdi - this.once) / 1000 : 1 / 60, dt = kis(ham, 0, 0.1); if (dt <= 0) return; if (this.t < 20 && ham > 0.035) this.uzunlar.push([1000 * ham, performance.now(), this.islemciSon, this.kartSon, this.kademe.no].map(Math.round)); if (this.olcum.acik) { const o = this.olcum; o.ara.push(1000 * ham); if (ham > 0.06) o.uzun.push([1000 * ham, performance.now(), o.islemci.at(-1) ?? 0, o.kart.at(-1) ?? 0, this.kademe.no].map(Math.round)); } this.once = simdi; this.yavasMi(ham); this.akis(dt); this.aletKademe(dt); const temiz = ARKA.temiz(), t0 = performance.now(); this.kare(dt); const t1 = performance.now(), o = this.olcum; this.ucan++; this.durt(); this.islemciSon = t1 - t0; if (o.acik) { o.kare.push(1000 * dt); o.islemci.push(t1 - t0); }
     void this.g.d.queue.onSubmittedWorkDone().then(() => { this.ucan--; const { ms, net, olur } = ARKA.olc(t1, temiz); this.kartSon = ms; if (!this.ilkIsik && this.t > 0.2) this.ilkIsik = performance.now(); if (this.t < 20) { const q = (this.saniyeler[Math.floor(this.t)] ??= { kart: [], kademe: 0, kare: 0 }); q.kart.push(ms); q.kare++; q.kademe = this.kademe.no; } if (o.acik) o.kart.push(ms); if (this.t <= ACILDI || !olur || this.alet?.derler) return; /* arkada pişen iş, derlenen alet çözünürlüğü düşürmez */ const kurulu = !this.fizik || this.canli > 1; /* fizik yeni takılınca (1 sn) kart onunla da uğraşır: yalnız çok ağırsa inilir. Fizik gelmeden de sayılır: ilk ziyarette saniyeler sonra geliyor, o arada kademe yükselip kareler düzensizleşiyordu */ this.kademe.derler = !SIRALI && ARKA.derler; if (this.kademe.kare(net, kurulu, performance.now())) this.c.z.nitelik(this.kademe.nitelik); });
     ARKA.kare(t1, this.tempo.n * this.tempo.T);
@@ -396,12 +439,19 @@ const KOL: Record<string, (s: Sahne, ...v: never[]) => unknown> = {
   uzunlar: (s) => s.uzunlar, saniyeler: (s) => s.saniyeler.map((q) => ({ kart: +[...q.kart].sort((a, b) => a - b)[q.kart.length >> 1].toFixed(1), kademe: q.kademe, kare: q.kare })),
   olcum(s, acik: boolean) { const o = s.olcum, v = { ara: o.ara, kare: o.kare, kart: o.kart, islemci: o.islemci, uzun: o.uzun }; o.uzun = []; o.ara = []; o.kare = []; o.kart = []; o.islemci = []; o.acik = acik; return v; },
   async saat(s, n: number, /** her karede yaş: [ilk, adım] */ yas?: [number, number]) { SAAT.ac(s.g); for (let i = 0; i < n; i++) { if (yas) s.yas?.git(yas[0] + i * yas[1], false); s.kare(1 / 60); await s.g.bitti(0); } const o = await SAAT.oku(); const m = SAAT.n || n; return { ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v / m])), ...Object.fromEntries(Object.entries(SAAT.alt ?? {}).map(([k, v]) => [`alt ${k}`, v])) }; },
+  referenceViews: (s, settings: string) => s.referenceViews(settings),
+  cancelViews(s) { s.cancelViews = true; },
   resim: (s) => resim(s, 'image/png'), jpeg: async (s) => (await resim(s, 'image/jpeg')).arrayBuffer(),
   async ham(s) { const t = s.c.z.k.sonuc as GPUTexture; return { en: t.width, boy: t.height, v: new Uint8Array(await s.g.dokuOku(t, 4)) }; },
 };
 self.onmessage = (e: MessageEvent<Giden>) => {
   const m = e.data; if (m.t === 'kur') { kur(m).catch((h: Error & { neden?: 'yok' | 'kapali' | 'zayif' }) => { console.error(h); if (sahne) return; /* yüz yaşıyor: sonradan gelen parçanın hatası onu kapatmaz; kart gerçekten giderse `kayip` söyler */ const neden = h.neden ?? (/CİHAZ KAYBI/.test(h.message) ? 'bozuldu' : /memory|bellek/i.test(h.message) ? 'zayif' : 'acilmadi'); yolla({ t: 'yok', neden, bellek: !h.neden && neden === 'zayif', not: h.message }); }); return; }
   if (m.t === 'usul') { usulSon = m; usulVer(m); usulArtti?.(); return; }
+  if (sahne?.exporting) {
+    if (m.t === 'boy') { boyutlar = [m.en, m.boy]; return; }
+    if (m.t === 'gizli' && m.gizli) sahne.cancelViews = true;
+    if (m.t !== 'gizli' && m.t !== 'cagri') return;
+  }
   if (m.t === 'boy') { boyutlar = [m.en, m.boy]; sahne?.boyut(m.en, m.boy); return; } if (m.t === 'g') { if (sahne) sahne.girdi(m.g); else karanlikta?.girdi(m.g); if (!sahne && (m.g.tur === 'oyna' || m.g.tur === 'cik')) birikmis.splice(0, 99, m.g); return; } if (m.t === 'gizli') { gizliMi = m.gizli; sahne?.gizli(m.gizli); return; } if (m.t === 'yasTut') { if (sahne) sahne.yasTut = m.tut; return; } if (m.t === 'yas') { if (sahne?.yas) yasGit(m.yas); else ilkYas = m.yas; /* `ilkYas` ilk karede katmanı bekletir: her sürüklemede yazılınca, durulan yaşın bütün pişirmesi tek seferde kuyruğa giriyor, yüz donuyordu */ return; } if (m.t === 'nefesIste') { nefesIste = m.acik; if (sahne) sahne.nefesli = m.acik; return; } if (m.t === 'oran') { pikselOrani = m.oran; if (sahne) sahne.oran = m.oran; return; }
   if (m.t === 'alet') { sahne?.aletSec(m.ad, m.hemen); return; } if (m.t === 'isi') { sahne?.alet?.isiSec(m.C); return; } if (m.t === 'aletKaydir') { sahne?.alet?.kol?.kaydir(m.dx, m.dy); sahne?.nisanGoster(); return; } if (m.t === 'aletBas') { sahne?.aletBas(m.basili); return; } if (m.t === 'agir') return; /* kademe */
   const s = sahne, f = KOL[m.ad]; void (async () => { try { if (!s || !f) throw new Error(`kol: ${m.ad}`); yolla({ t: 'cevap', no: m.no, v: await (f as (s: Sahne, ...v: unknown[]) => unknown)(s, ...m.v) }); } catch (h) { yolla({ t: 'cevap', no: m.no, hata: String((h as Error).stack ?? h) }); } })();
