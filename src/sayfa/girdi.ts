@@ -8,7 +8,7 @@ import type { Girdi } from './ileti.ts';
 const TEKER = 0.0022, IZ = 0.011, BIRLIKTE = 150, OYNADI = 10, /** Shift+ok, m */ NISAN = 0.008;
 interface Parmak { x: number; y: number; x0: number; y0: number; an: number; rol: 'el' | 'kamera' | 'ikili'; no: 0 | 1 }
 export function dinle(t: HTMLCanvasElement, yolla: (g: Girdi) => void, oynadi: (basti: boolean) => void, /** alet kipi: boşluk basılı tutmanın, Shift+ok nişanın yerine */ alet?: { elde(): boolean; yolla(m: AletGiden): void }): void {
-  const p = new Map<number, Parmak>(), nx = (x: number) => (2 * x) / innerWidth - 1, ny = (y: number) => 1 - (2 * y) / innerHeight; let arali = 0, orta: [number, number] = [0, 0];
+  const p = new Map<number, Parmak>(), nx = (x: number) => (2 * x) / t.clientWidth - 1, ny = (y: number) => 1 - (2 * y) / t.clientHeight; let arali = 0, orta: [number, number] = [0, 0];
   const iki = (): [number, number, number] => { const [a, b] = [...p.values()].filter((q) => q.rol === 'ikili'); return [(a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(a.x - b.x, a.y - b.y)]; };
   t.addEventListener('contextmenu', (e) => e.preventDefault()); t.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // orta düğme tarayıcının kendi kaydırmasını açmasın
   t.addEventListener('pointerdown', (e) => {
@@ -20,8 +20,8 @@ export function dinle(t: HTMLCanvasElement, yolla: (g: Girdi) => void, oynadi: (
   // `pointermove` sayfanın kare hizasını bekler; ham olay beklemez (yalnız Chromium, güvenli adres). Kameranın karesi zaten işçide.
   t.addEventListener(('onpointerrawupdate' in t ? 'pointerrawupdate' : 'pointermove') as 'pointermove', (e) => {
     const q = p.get(e.pointerId), bosta = !!q && e.pointerType !== 'touch' && !e.buttons; if (bosta) kalk(e, true); /* düğme başka pencerede bırakılmış */ if (!q || bosta) { if (e.pointerType !== 'touch') yolla({ tur: 'oyna', no: 0, x: nx(e.clientX), y: ny(e.clientY) }); return; } if (e.pointerType !== 'touch' && !e.buttons) { kalk(e); return; } /* düğme başka pencerede bırakıldı (Alt+Tab, ekran alıntısı): tarayıcı `pointerup` yollamaz */ const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
-    if (q.rol === 'ikili') { if ([...p.values()].filter((r) => r.rol === 'ikili').length < 2) return; const [x, y, d] = iki(); if (arali > 0 && d > 0) yolla({ tur: 'yaklas', kat: arali / d, x: nx(x), y: ny(y), parmak: true }); yolla({ tur: 'surukle', dx: (2 * (x - orta[0])) / innerHeight, dy: (-2 * (y - orta[1])) / innerHeight }); arali = d; orta = [x, y]; return; }
-    yolla({ tur: 'oyna', no: q.no, x: nx(e.clientX), y: ny(e.clientY) }); if (dx || dy) yolla({ tur: 'surukle', no: q.rol === 'el' ? q.no : 0, dx: (2 * dx) / innerHeight, dy: (-2 * dy) / innerHeight });
+    if (q.rol === 'ikili') { if ([...p.values()].filter((r) => r.rol === 'ikili').length < 2) return; const [x, y, d] = iki(); if (arali > 0 && d > 0) yolla({ tur: 'yaklas', kat: arali / d, x: nx(x), y: ny(y), parmak: true }); yolla({ tur: 'surukle', dx: (2 * (x - orta[0])) / t.clientHeight, dy: (-2 * (y - orta[1])) / t.clientHeight }); arali = d; orta = [x, y]; return; }
+    yolla({ tur: 'oyna', no: q.no, x: nx(e.clientX), y: ny(e.clientY) }); if (dx || dy) yolla({ tur: 'surukle', no: q.rol === 'el' ? q.no : 0, dx: (2 * dx) / t.clientHeight, dy: (-2 * dy) / t.clientHeight });
   });
   /** `iptal`: dokunuşu sistem geri aldı, tık sayılmaz. */ const kalk = (e: PointerEvent, iptal = e.type === 'pointercancel') => {
     const q = p.get(e.pointerId); if (!q) return; p.delete(e.pointerId); const r = q.rol === 'ikili' ? [...p.values()].find((x) => x.rol === 'ikili') : null; if (r) { r.rol = 'kamera'; r.no = 0; } else yolla({ tur: 'birak', no: q.rol === 'el' ? q.no : 0, iptal }); // iki parmaktan kalan, kamerayı çevirmeyi sürdürür

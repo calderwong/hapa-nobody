@@ -1,4 +1,5 @@
 import { motionSeed, NATURAL, readMotion, type Motion } from '../identity/motion.ts';
+import type { Kisi } from '../sozlesme/kisi.ts';
 import type { Identity, Recipe } from '../identity/recipe.ts';
 import { isCue, type Cue } from './behavior.ts';
 import { Player } from './player.ts';
@@ -33,10 +34,10 @@ export function parseTake(text: string): Take {
 // encoding speed and file order. Rewind by reconstructing the seeded actor.
 export class TakePlayer {
   private actor: Player;
-  private identity: Identity;
+  private identity: Identity | Kisi;
   private take: Take;
   private index = -1;
-  constructor(face: Identity, take: Take) {
+  constructor(face: Identity | Kisi, take: Take) {
     this.take = take;
     this.identity = { ...face, motion: take.motion };
     this.actor = new Player(this.identity, take.age);

@@ -31,6 +31,9 @@ import { El, type Goren, tutulur } from './el.ts';
 import { cocukPay, type GovdePay, govdePay } from './boyun.ts';
 import { type GovdeYer, govdeYer } from '../huy/govde.ts';
 import { Govde, Secim } from './gecis.ts';
+import { FPS, parseTake, TakePlayer } from '../motion/take.ts';
+import { videoWriter, type Writer } from '../studio/film.ts';
+import { icYas } from '../yas/yas.ts';
 import { isCue } from '../motion/behavior.ts';
 import { readMotion } from '../identity/motion.ts';
 import { type Davranis, davranisKur, Huylu, type Hal, PIVOT } from './hal.ts';
@@ -162,9 +165,9 @@ class Sahne {
     // Dibine girilince lense (12 cm) değil, onun arkasındaki yüze bakar: yoksa başını döndürür, burnu bakılan yerin önüne girer.
     const bakilan = uygula(G, ekle(b.goz, b.ileri, -Math.max(0, 0.6 - lens)));
     if (!this.kirpti && t > ACILIS.ana[0] + (this.elle ? 0.3 : 0)) { this.kirpti = true; if (this.elle) this.olay = 'kirp'; else this.karsila(ya?.yas ?? 58); } // ana ışık yanınca bakana bakar, gözünü kırpar, tanır
-    if (ya && !this.elle) { if (ya.yas !== this.yasGor) { this.yasGor = ya.yas; this.yasDur = 0; } else if (!this.yasTut && this.yasDur < 0.3 && (this.yasDur += dt) >= 0.3 && Math.abs(ya.yas - this.yasKars) > 1.5) this.karsila(ya.yas, true); } // kaydırıcı bırakılıp yüz oturunca yeniden
-    if (this.tani && t > this.tani) { this.tani = 0; if (!el.dolu && !this.yasTut) this.karsila(ya?.yas ?? 58, true); }
-    const h = this.hal = (this.perdede && this.bekleyen?.hal) || this.davranis.adim(dt, { isaret, kamera: bakilan, gorunen: uz, dokun: this.olaylar, olay: this.olay, ...A?.huya() }); this.olay = null; this.olaylar = []; if (h.ses.length) yolla({ t: 'ses', ses: h.ses }); /* çocukta hangisinin duyulacağını ses.ts seçer */
+    if (ya && !this.elle && !this.takePose) { if (ya.yas !== this.yasGor) { this.yasGor = ya.yas; this.yasDur = 0; } else if (!this.yasTut && this.yasDur < 0.3 && (this.yasDur += dt) >= 0.3 && Math.abs(ya.yas - this.yasKars) > 1.5) this.karsila(ya.yas, true); } // kaydırıcı bırakılıp yüz oturunca yeniden
+    if (!this.takePose && this.tani && t > this.tani) { this.tani = 0; if (!el.dolu && !this.yasTut) this.karsila(ya?.yas ?? 58, true); }
+    const h = this.hal = this.takePose || (this.perdede && this.bekleyen?.hal) || this.davranis.adim(dt, { isaret, kamera: bakilan, gorunen: uz, dokun: this.olaylar, olay: this.olay, ...A?.huya() }); this.olay = null; this.olaylar = []; if (!this.takePose && h.ses.length) yolla({ t: 'ses', ses: h.ses }); /* çocukta hangisinin duyulacağını ses.ts seçer */
     this.Mo = this.M; this.To = this.T; const dR = this.dR = donus(...h.bas), yer = this.yer = h.basYer.map((v) => v / 1000) as V3; this.M = carp(M0, dR); this.T = uygula(M0, ekle(ekle(PIVOT, uygula(dR, PIVOT), -1), yer)); if (this.tutNokta && kol.kayiyor) { kam = kol.oturt(ekle(uygula(this.M, this.tutNokta), this.T)); b = kol.bakan(); } if (!this.yaklasti && kol.yakin > 0.9) { this.yaklasti = true; yolla({ t: 'yakinda' }); } if (!this.gezildi && kol.gezdi > 0.12) { this.gezildi = true; yolla({ t: 'gezdi' }); } const gy = this.gy = govdeYer(M0, dR, PIVOT, yer, h.c.huy.govde); if (!ciz) return; if (y.govde.durus) g.d.queue.writeBuffer(y.govde.durus, 0, durusSayi(gy.M, gy.T));
     { // Deri: fizik → kapak → boyun. Kendi gönderimi: tişört ve çizici bu karenin derisini okur.
       const e = g.d.createCommandEncoder(), saat = (ad: string, is: () => void) => { const s = SAAT.ara(e, ad); is(); s(); }; y.goz.bakistan(h.goz, A?.gozIslak);
@@ -179,7 +182,7 @@ class Sahne {
     y.giysi.duruma({ nefes: kis(0.6 * h.nefes.v), ...(A ? { esiyor: A.esiyor, dt } : {}) }); c.poz(this.M, this.T, ya?.gozKay); c.z.bicim(); const secti = this.sec(alt, yuzde, dt, b); c.z.kare(SAHNE({ kamera: kam, poz: POZ, pozlama: POZLAMA, isik: A ? A.isikla(siperle(isiklar(kam, ana, dolgu, 1), this.M, this.T)) : siperle(isiklar(kam, ana, dolgu, 1), this.M, this.T), fon: (0.35 + 0.65 * ana) * (A ? A.fon : 1) })); A?.topla();
     if (t < ACILIS.yuz[1] && this.perde.silVar && !this.perdede) this.perde.siluet(gorus(b), gy.M.map((r, i) => [...r, gy.T[i]]), gy.R, PIVOT, gy.yer, h.nefes, b.goz, isiklar(kam, 0, 0, 1)[2].m, this.gozler && this.bekleyen ? parilti(h, gy, b, this.gozler, 1) : undefined, (2 * b.tan) / this.boy); // karışırken ikisi aynı duruşta
     secti(); if (!this.perdede) this.perde.goster(c.z.k.sonuc as GPUTexture, 1 - acil(t, ACILIS.yuz), this.halkasiz ? undefined : { b, h: this.halkaDurum });
-    if (this.nefesli) yolla({ t: 'nefes', v: h.nefes.akis / 0.9 }); if (t > ACILDI && !this.duyurdu) { this.duyurdu = true; this.perde.siluetBirak(); yolla({ t: 'isik' }); this.isikta?.(); }
+    if (!this.takePose && this.nefesli) yolla({ t: 'nefes', v: h.nefes.akis / 0.9 }); if (t > ACILDI && !this.duyurdu) { this.duyurdu = true; this.perde.siluetBirak(); yolla({ t: 'isik' }); this.isikta?.(); }
   }
   /** Başın önceki adımdan bu yana hareketi. */
   private basHareketi(dt: number): BasHareketi {
@@ -202,6 +205,7 @@ class Sahne {
   // existing still-photo pipeline samples one expression from several cameras.
   private capturing = false;
   private held = false;
+  private takePose?: Hal;
   holdPose(hold: boolean) {
     if (this.capturing) throw Error('Finish the current capture first.');
     this.held = hold;
@@ -210,6 +214,74 @@ class Sahne {
     return this.held;
   }
   cancelViews = false;
+  // The native physics, eyelids, material, hair and lights stay in this one
+  // scene. Only the input poses come from the portable 120 Hz performance.
+  async motionFilm(text: string) {
+    const take = parseTake(text);
+    if (this.capturing || this.dur || this.olu || this.elle || this.perdede || !this.fizik || !this.yas ||
+        !this.hal || this.ilkGoruntu || !this.agiz || this.agizBekle)
+      throw Error('Wait for the complete simulation to load.');
+    const age = icYas(take.age);
+    if (age < yasAcik[0] || age > yasAcik[1]) throw Error('The age in this take is still loading.');
+    if (this.el.dolu || this.yasTut) throw Error('Release the face and age control before recording.');
+    const width = 512, height = 640, frames = take.seconds * FPS;
+    const previous = { age: this.yas.yas, pose: this.hal, copy: this.perde.cek, rings: this.halkasiz };
+    const player = new TakePlayer(this.fizik.kisi, take);
+    const stopped = () => this.cancelViews || this.olu || this.dur;
+    this.capturing = true;
+    this.cancelViews = false;
+    let writer: Writer | undefined;
+    const draw = async (pose: Hal, dt: number) => {
+      this.takePose = pose;
+      this.kare(dt);
+      await this.g.d.queue.onSubmittedWorkDone();
+      await this.okuma;
+    };
+    try {
+      writer = await videoWriter(width, height, frames);
+      await this.g.d.queue.onSubmittedWorkDone();
+      await this.okuma;
+      if (stopped()) return null;
+      this.perde.cek = this.halkasiz = true;
+      this.boyut(width, height);
+      this.yas.git(age, true);
+      this.c.z.kipirdadi();
+      // Let the physical skin settle before starting the performance clock.
+      for (let i = 0; i < 8 && !stopped(); i++) await draw(player.sample(0), 1 / FPS);
+      for (let i = 0; i < frames; i++) {
+        if (stopped()) return null;
+        await draw(player.sample(i), 1 / FPS);
+        const pixels = await readFrame(this);
+        if (pixels.width !== width || pixels.height !== height) throw Error('Unexpected detailed frame size.');
+        await writer.add(pixels, i);
+        yolla({ t: 'viewProgress', view: -1, sample: i + 1 });
+      }
+      const movie = await writer.finish();
+      return stopped() ? null : movie;
+    } finally {
+      try {
+        writer?.close();
+        this.halkasiz = previous.rings;
+        this.perde.cek = previous.copy;
+        if (!previous.copy) { this.perde.kopya?.destroy(); this.perde.kopya = null; }
+        if (!this.olu && this.takePose) {
+          this.yas.git(previous.age, true);
+          this.boyut(...boyutlar);
+          this.c.z.kipirdadi();
+          if (!this.dur) {
+            for (let i = 0; i < (this.held ? 8 : 2) && !this.olu && !this.dur; i++)
+              await draw(previous.pose, 1 / FPS);
+          }
+        }
+      } finally {
+        this.hal = previous.pose;
+        this.takePose = undefined;
+        this.capturing = false;
+        this.once = 0;
+        this.onceTazele = 0;
+      }
+    }
+  }
   async referenceViews(settings: string) {
     const config = readDetailed(settings);
     if (this.capturing || this.dur || this.olu || !this.yas || this.elle) throw Error('Wait for the simulation to become active.');
@@ -395,9 +467,19 @@ async function kur(m: Extract<Giden, { t: 'kur' }>): Promise<void> {
   await alanYaz();
 }
 
-async function resim(s: Sahne, type: string): Promise<Blob> { const t = s.perde.kopya ?? s.c.z.k.sonuc as GPUTexture, ters = t.format.startsWith('bgra'), v = new Uint8ClampedArray(await s.g.dokuOku(t, 4)); for (let i = 3; i < v.length; i += 4) { v[i] = 255; if (ters) { const q = v[i - 3]; v[i - 3] = v[i - 1]; v[i - 1] = q; } } const c = new OffscreenCanvas(t.width, t.height); c.getContext('2d')!.putImageData(new ImageData(v, t.width, t.height), 0, 0); return c.convertToBlob({ type, quality: 0.95 }); }
+async function readFrame(s: Sahne) {
+  const t = s.perde.kopya ?? s.c.z.k.sonuc as GPUTexture, ters = t.format.startsWith('bgra'), v = new Uint8ClampedArray(await s.g.dokuOku(t, 4)); for (let i = 3; i < v.length; i += 4) { v[i] = 255; if (ters) { const q = v[i - 3]; v[i - 3] = v[i - 1]; v[i - 1] = q; } }
+  return { width: t.width, height: t.height, data: v };
+}
+async function resim(s: Sahne, type: string): Promise<Blob> {
+  const { width, height, data } = await readFrame(s);
+  const c = new OffscreenCanvas(width, height);
+  c.getContext('2d')!.putImageData(new ImageData(data, width, height), 0, 0);
+  return c.convertToBlob({ type, quality: 0.95 });
+}
 /** Araç kolu. */
 const KOL: Record<string, (s: Sahne, ...v: never[]) => unknown> = {
+  motionFilm(s, text: string) { return s.motionFilm(text); },
   motionHold(s, value: boolean) {
     if (typeof value !== 'boolean') throw Error('Choose play or pause.');
     return s.holdPose(value);

@@ -77,8 +77,12 @@ test('the same take survives rewind, changes of appearance, and arbitrary sample
   const take = { ...takeFor(r), first:'kikir', second:'tekKas' };
   assert.deepEqual(parseTake(JSON.stringify(take)), take);
   const a = new TakePlayer(resolve(r),take), b = new TakePlayer(resolve(preset('Sen')),take);
-  for (const i of [0,19,26,46,56,135,155,0,35,133,191])
-    assert.deepEqual(snapshot(a.sample(i)), snapshot(b.sample(i)));
+  const native = new TakePlayer(personFrom(resolve(preset('Sen'))), take);
+  for (const i of [0,19,26,46,56,135,155,0,35,133,191]) {
+    const pose = snapshot(a.sample(i));
+    assert.deepEqual(pose, snapshot(b.sample(i)));
+    assert.deepEqual(pose, snapshot(native.sample(i)));
+  }
   assert.throws(() => b.sample(8*FPS));
   for (const bad of [{seconds:1000},{age:91},{first:'__proto__'},{second:'constructor'},
     {motion:{...NATURAL}},{script:'x'},{first:false}])

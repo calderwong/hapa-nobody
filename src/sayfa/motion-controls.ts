@@ -1,3 +1,4 @@
+import { parseTake, type Take } from '../motion/take.ts';
 import { ACTIONS } from '../motion/behavior.ts';
 import { DIALS, NATURAL, STYLES, dialKeys, type Motion } from '../identity/motion.ts';
 import type { Identity } from '../identity/recipe.ts';
@@ -7,12 +8,16 @@ import { appendCredits } from '../credits.ts';
 // launches install it. Use the active actor, keeping the skin solver, gaze,
 // age slider, tools, sound and interaction in the original worker.
 export function motionControls(root: HTMLElement, person: Identity,
-  command: (name: string, ...args: unknown[]) => Promise<unknown>, report: (e: unknown) => void) {
+  command: (name: string, ...args: unknown[]) => Promise<unknown>, report: (e: unknown) => void,
+  render: (take?: Take) => Promise<void>) {
   const style = document.createElement('style');
   style.textContent = `
-    #save-frame #live-tools { position: fixed; right: 0; top: calc(100% + 7px); width: min(306px,90vw);
+    body:has(#live-tools:not([hidden])) #sahne { width: calc(100% - 340px); }
+    body:has(#live-tools:not([hidden])) #ui { visibility: hidden; pointer-events:none; }
+    #save-frame:has(#live-tools:not([hidden])) { right: 340px; }
+    #save-frame #live-tools { position: fixed; box-sizing: border-box; right: 9px; top: 9px; width: 327px;
       color: #d5deec; font: 13px/1.48 system-ui; background: #101927f5; padding: 14px; border-radius: 9px;
-      max-height: calc(100dvh - 120px); overflow: auto; text-align: left; white-space: normal;
+      max-height: calc(100dvh - 18px); overflow: auto; overscroll-behavior: contain; text-align: left; white-space: normal;
       box-shadow: 0 10px 30px #0004; border: 1px solid #f6c96d66; }
     #save-frame #live-tools[hidden] { display:none; }
     #live-tools .live-tools-row { display:flex; align-items:center; justify-content:space-between; margin:7px 0; gap:5px; }
@@ -27,6 +32,15 @@ export function motionControls(root: HTMLElement, person: Identity,
     #live-tools li { margin-bottom:8px; }
     #live-tools ul { padding-left:15px; }
     #live-tools label span { font-size:12px; }
+    #live-tools .take-label { font-size:12px; line-height:1.5; color:#d5deec; margin:5px 0; }
+    #live-tools #detail-film { background:#f6d697; color:#101927; font-weight:650; }
+    #save-frame #motion-menu[aria-expanded=true] { background:#f6d697; color:#101927; }
+    @media(max-width:760px) {
+      body:has(#live-tools:not([hidden])) #sahne { width:100%; height:60dvh; }
+      #save-frame:has(#live-tools:not([hidden])) { right:0; }
+      #save-frame #live-tools { top: auto; bottom:0; right:0; left:0; margin:auto;
+        width:min(100vw,530px); height:40dvh; max-height:none; padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+    }
     @media(max-width:480px) { #save-frame button { font-size:11px; padding:7px 5px; } }
   `;
   const button = (name: string) => {
@@ -39,6 +53,7 @@ export function motionControls(root: HTMLElement, person: Identity,
   show.onclick = () => {
     panel.hidden = !panel.hidden;
     show.setAttribute('aria-expanded',String(!panel.hidden));
+    show.textContent = panel.hidden ? 'Motion' : 'Close';
   };
   const row = (...items: Node[]) => {
     const box = document.createElement('div'); box.className = 'live-tools-row';
@@ -73,8 +88,38 @@ export function motionControls(root: HTMLElement, person: Identity,
     label.append(text,input); panel.append(label);
     return () => { input.value = String(settings[k]); text.textContent = title + ' ' + input.value + '%'; };
   });
+  const load = button('Load take'), clear = button('Clear'), record = button('Export WebM');
+  const label = document.createElement('p'), file = document.createElement('input');
+  load.id = 'detail-load'; record.id = 'detail-film';
+  label.className = 'take-label'; label.setAttribute('role','status');
+  file.id = 'detail-file'; file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
+  let take: Take | undefined;
+  function describe() {
+    clear.hidden = !take;
+    label.textContent = take
+      ? 'Saved take · ' + take.seconds + 's · age ' + take.age + ' · seed ' + take.motion.seed + '. This clip uses the file’s cues and dials.'
+      : 'Fresh idle · 4s · current age and dials. Load a Studio take to use its timing and gestures.';
+  }
+  load.onclick = () => file.click();
+  file.onchange = () => {
+    const selected = file.files?.[0];
+    file.value = '';
+    if (!selected) return;
+    void run(async () => {
+      if (selected.size > 4096) throw Error('Choose a take file smaller than 4 KiB.');
+      take = parseTake(await selected.text());
+      describe();
+    });
+  };
+  clear.onclick = () => { take = undefined; describe(); };
+  record.onclick = () => void run(() => render(take));
+  describe();
+  const film = document.createElement('strong');
+  film.textContent = 'Detailed clip · 24 fps';
+  panel.append(document.createElement('hr'), film, file, label);
+  row(load, clear, record);
   const note = document.createElement('p');
-  note.textContent = 'Each gesture returns to idle. A detailed ZIP keeps the motion settings. The motion seed is fixed for this session.';
+  note.textContent = 'Close this panel to change age or use tools. The detailed ZIP keeps your live dials. Clips are silent.';
   panel.append(note);
   const credits = document.createElement('details'), summary = document.createElement('summary');
   summary.textContent = 'Nobody by Ediz Ege Mercan · credits';

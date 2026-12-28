@@ -1,6 +1,7 @@
 import { Huylu, type Hal, type HalGirdi } from '../sayfa/hal.ts';
 import { personFrom } from '../identity/person.ts';
 import { icYas } from '../yas/yas.ts';
+import type { Kisi } from '../sozlesme/kisi.ts';
 import type { Identity } from '../identity/recipe.ts';
 import type { Motion } from '../identity/motion.ts';
 import type { Cue } from './behavior.ts';
@@ -20,8 +21,8 @@ export class Player {
   private release = false;
   private fraction = 0;
 
-  constructor(identity: Identity, age: number) {
-    this.actor = new Huylu(personFrom(identity));
+  constructor(identity: Identity | Kisi, age: number) {
+    this.actor = new Huylu('tohum' in identity ? identity : personFrom(identity));
     this.actor.yasla(icYas(age));
     this.actor.karsila(false);
     this.frame = this.actor.adim(0, this.input);

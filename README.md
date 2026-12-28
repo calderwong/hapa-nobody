@@ -13,7 +13,8 @@
 ten shape controls and optional front or side references. Watch it breathe, look around
 and react. **Motion → Side by side** puts several faces under the same performance.
 **Record a take** saves reusable timing and silent animation. Studio runs on the CPU.
-Open the detailed WebGPU simulation only when you need it.
+Open the detailed WebGPU simulation only when you need it. There, **Motion → Load take**
+applies the same performance to the physical face for a detailed WebM export.
 
 This fork starts with one measured fictional head. It retains the original facial structure,
 age model, strand layout and expressions. The source portraits and the original fitting

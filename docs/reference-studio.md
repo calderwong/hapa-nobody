@@ -74,6 +74,12 @@ Style is a starting point. Each dial is a percentage relative to the original be
 
 For higher detail, open the simulation, then its **Motion** panel. Direct the same native gestures and tune the same controls while the face stays loaded. Pause to hold a pose, capture a PNG or make a detailed set. **Restore** brings back the initial dials. Changes there travel in the captured ZIP’s identity recipe.
 
+### Film the detailed face
+
+In **Open simulation → Motion**, choose **Load take**, select a saved `.nobody-take.json` and press **Export WebM**. One silent track runs at 24 fps and 512 × 640. With no file, the button records a four-second idle using the current dials and age. With a file, the age, motion seed, dials, duration and cues come from that take. **Clear** switches back to the live settings.
+
+The face, camera and scene belong to the simulation you opened. Use the default camera across faces for a consistent comparison. The fixed 120 Hz controller drives the same movement as in Studio. The detailed skin responds physically and is allowed to settle before frame one. Hair, light, previous scene interaction and GPU timing can change pixels. The clip starts from the seeded performance, so it does not record freehand mouse input or copy a paused frame. The worker encodes one frame at a time. It pauses live interaction during the export and restores the live age and controls afterward. **Cancel** or hide the page to interrupt it. A WebCodecs VP8 encoder in a dedicated worker is required. If it is unavailable, use the Studio animated PNG or save a detailed still.
+
 ## What each dial changes
 
 | Control | Values and behavior |

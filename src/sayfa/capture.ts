@@ -1,3 +1,5 @@
+import { FPS, TAKE, type Take } from '../motion/take.ts';
+import { motionSeed, NATURAL } from '../identity/motion.ts';
 import { motionControls } from './motion-controls.ts';
 import { captureRecipe, detailShots, type DetailedViews } from '../identity/detail.ts';
 import { applySetup, DETAIL_SCHEMA, original, type Identity, type Setup } from '../identity/recipe.ts';
@@ -58,7 +60,7 @@ export function captureControl(command: Command, person: Identity, config?: Deta
   root.hidden = true;
   style.textContent = `
     #save-frame { position: fixed; z-index: 3; top: calc(env(safe-area-inset-top) + 14px);
-      left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; }
+      inset-inline: 0; width: fit-content; margin-inline: auto; white-space: nowrap; text-align: center; }
     #save-frame button, #save-frame output:not(:empty), #save-frame dialog {
       border: 1px solid #f6c96d75; border-radius: 7px; padding: 8px 12px;
       background: #101927eb; color: #f6d697; font: 500 13px system-ui; }
@@ -92,31 +94,60 @@ export function captureControl(command: Command, person: Identity, config?: Deta
     } catch (e) { report(e); } finally { lock(false); }
   };
   root.append(style, frame);
+  let cancelled = false, movie = false;
+  dialog.append(message, progress, cancel);
+  root.append(dialog);
+  const requestStop = () => {
+    cancelled = true;
+    cancel.disabled = true;
+    message.textContent = movie ? 'Stopping after this frame…' : 'Stopping after this view…';
+    void command('cancelViews').catch(report);
+  };
+  dialog.oncancel = e => { e.preventDefault(); requestStop(); };
+  cancel.onclick = requestStop;
+  const begin = (clip: boolean, total: number) => {
+    lock(true);
+    movie = clip;
+    cancel.disabled = cancelled = false;
+    cancel.textContent = 'Cancel';
+    status.textContent = '';
+    message.textContent = movie ? 'Preparing a detailed take…' : 'Preparing detailed views…';
+    progress.max = total;
+    progress.value = 0;
+    dialog.showModal();
+  };
+  const end = () => {
+    if (cancelled) status.textContent = 'Capture cancelled.';
+    dialog.close();
+    lock(false);
+  };
+  async function film(loaded?: Take) {
+    if (dialog.open) return;
+    begin(true, (loaded?.seconds ?? 4) * FPS);
+    try {
+      const rawAge = await command('yas');
+      if (typeof rawAge !== 'number') throw Error('Wait for the age control to finish loading.');
+      const take: Take = loaded ?? {
+        schema: TAKE, seconds: 4, age: shownAge(rawAge), first: null, second: null,
+        motion: { ...(person.motion ?? NATURAL), seed: motionSeed(person.motion, person.seed) },
+      };
+      if (cancelled) return;
+      const clip = await command('motionFilm', JSON.stringify(take));
+      if (cancelled) return;
+      if (!clip) { cancelled = true; return; }
+      if (!(clip instanceof Blob) || clip.type !== 'video/webm') throw Error('No detailed clip.');
+      save(clip, 'nobody-' + person.seed + '-age-' + take.age + '-motion-' + take.motion.seed + '.webm');
+    } catch (e) { report(e); }
+    finally { end(); }
+  }
   if (config) {
     const shots = detailShots(config), size = config.setup.sheet.size;
     series.textContent = shots.length + (config.setup.sheet.layout === 'lights' ? ' lights' : ' angles') + ' ZIP';
     series.title = 'Freeze this expression and render ' + size + ' px stills at ' + config.samples + ' samples each';
-    dialog.append(message, progress, cancel);
-    root.append(series, dialog);
-    let cancelled = false;
-    const requestStop = () => {
-      cancelled = true;
-      cancel.disabled = true;
-      message.textContent = 'Stopping after this view…';
-      void command('cancelViews').catch(report);
-    };
-    dialog.oncancel = e => { e.preventDefault(); requestStop(); };
-    cancel.onclick = requestStop;
+    root.append(series);
     series.onclick = async () => {
       if (series.disabled) return;
-      lock(true);
-      cancel.disabled = cancelled = false;
-      cancel.textContent = 'Cancel';
-      status.textContent = '';
-      message.textContent = 'Preparing detailed views…';
-      progress.max = shots.length * config.samples;
-      progress.value = 0;
-      dialog.showModal();
+      begin(false, shots.length * config.samples);
       try {
         const result = await command('referenceViews', JSON.stringify(config)) as TurnOutput | null;
         if (!result || cancelled) return;
@@ -146,20 +177,22 @@ export function captureControl(command: Command, person: Identity, config?: Deta
         const archive = await zip(files);
         if (!cancelled) save(archive, 'nobody-' + person.seed + '-age-' + age + '-detailed.zip');
       } catch (e) { report(e); }
-      finally {
-        if (cancelled) status.textContent = 'Capture cancelled.';
-        dialog.close();
-        lock(false);
-      }
+      finally { end(); }
     };
   }
-  const motion = motionControls(root, person, command, report);
+  const motion = motionControls(root, person, command, report, film);
   root.append(status);
   document.body.append(root);
   return {
     show(ages: boolean) { root.hidden = false; series.hidden = !ages; },
     update(view: number, sample: number) {
-      if (!config || !dialog.open || cancel.disabled) return;
+      if (!dialog.open || cancel.disabled) return;
+      if (movie && view === -1) {
+        progress.value = sample;
+        message.textContent = 'Detailed take · frame ' + sample + ' / ' + progress.max;
+        return;
+      }
+      if (!config || view < 0) return;
       progress.value = view * config.samples + sample;
       message.textContent = 'View ' + (view + 1) + ' of ' + config.setup.sheet.angles.length +
         ' · ' + sample + ' / ' + config.samples + ' samples';
