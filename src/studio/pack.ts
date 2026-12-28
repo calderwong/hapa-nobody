@@ -32,7 +32,7 @@ for (let i = 0; i < 256; i++) {
   for (let j = 0; j < 8; j++) x = (x >>> 1) ^ (x & 1 ? 0xedb88320 : 0);
   table[i] = x;
 }
-function checksum(data: Uint8Array) {
+export function checksum(data: Uint8Array) {
   let v = 0xffffffff;
   for (let i = 0; i < data.length; i++) v = table[(v ^ data[i]) & 255] ^ (v >>> 8);
   return (v ^ 0xffffffff) >>> 0;

@@ -1,6 +1,8 @@
 /**
  * CANLILIK BAĞLANTISI. Sayfa her karede `Davranis.adim`ı çağırır, dönen `Hal`i yüze uygular. Yüzün içindeki adam `src/huy` (`Canli`).
  */
+import { motionSeed, type Motion } from '../identity/motion.ts';
+import { tune, isCue, type Cue } from '../motion/behavior.ts';
 import type { AracGirdi, IsiHal } from '../alet/tur.ts';
 import type { BakisCikti } from '../goz/bakis.ts';
 import { Canli, type CanliCikti } from '../huy/canli.ts';
@@ -24,11 +26,26 @@ export interface Davranis { adim(dt: number, g: HalGirdi): Hal; /** Göz bebeği
 /** Huy + bakış (`src/huy/canli.ts`). Her göz kendi kapağıyla gider (`L.ust`…: göz kırpma, çekilen yanağın gözü kısılır); ortak sayılar (ust, kirpma) durum yazısı ve ortalama okuyanlar için. */
 export class Huylu implements Davranis {
   readonly c: Canli; private olay: HalGirdi['olay'] = null;
+  readonly motionSeed: number;
+  private settings?: Motion;
   constructor(kisi: Kisi) {
-    this.c = new Canli(kisi, kisi.tohum); const { huy } = this.c, asil = huy.adim.bind(huy);
+    this.settings = kisi.motion;
+    this.motionSeed = motionSeed(kisi.motion, kisi.tohum);
+    this.c = new Canli(kisi, this.motionSeed);
+    tune(this.c, this.settings); const { huy } = this.c, asil = huy.adim.bind(huy);
     huy.adim = (dt, q) => { const h = asil(dt, q); if (this.olay) { h.goz.olay ??= this.olay; this.olay = null; } return h; }; // sayfanın olayı (ışık yanınca kırpma) huyunkinin yanına
   }
-  yasla(yas: number): void { this.c.yasla(yas); } karsila(yas?: boolean): void { this.c.karsila(yas); }
+  yasla(yas: number): void { this.c.yasla(yas); tune(this.c, this.settings); }
+  adjust(settings?: Motion): void {
+    this.settings = settings;
+    this.yasla(this.c.huy.Y.yas);
+  }
+  cue(action: Cue): void {
+    if (!isCue(action)) throw Error('Unknown facial action.');
+    if (action === 'blink' || action === 'startle') this.olay = action === 'blink' ? 'kirp' : 'irkil';
+    else this.c.huy.oyna(action);
+  }
+  karsila(yas?: boolean): void { this.c.karsila(yas); }
   adim(dt: number, g: HalGirdi): Hal {
     this.olay ??= g.olay; const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)), ses: Hal['ses'] = []; let c!: CanliCikti; for (let i = 0; i < n; i++) { const q: HuyGirdi & { arac?: AracGirdi; isi?: IsiHal } = { isaret: g.isaret, kamera: g.kamera, gorunen: g.gorunen, olay: i ? [] : g.dokun }; if (g.isi) { q.isi = g.isi; q.F = g.F; if (g.arac) q.arac = i ? { ...g.arac, atis: undefined, carpti: undefined } : g.arac; /* atış ve çarpma bir kez */ } c = this.c.adim(dt / n, q); ses.push(...c.huy.ses); }
     const { L, R } = c.goz, { nefes: f } = c.huy, orta = (a: 'ust' | 'alt' | 'altYan' | 'kapali'): number => (L[a] + R[a]) / 2;

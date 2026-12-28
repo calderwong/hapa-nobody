@@ -3,41 +3,34 @@ import { original, resolve, type Recipe, type Identity } from '../identity/recip
 import type { Mesh } from './model.ts';
 import { surface, type Surface } from './surface.ts';
 import { render } from './render.ts';
-import { reduce2 } from './print.ts';
+import { playback } from './playback.ts';
+import type { Rig } from './rig.ts';
 import { btn, button, el, get, show } from './ui.ts';
 
 type ChangeView = (yaw: number, pitch: number, dragging: boolean) => void;
-export function preview(mesh: Mesh, setView: ChangeView, choose: (shot: Shot, index: number) => void,
+export function preview(mesh: Mesh, rig: Rig, setView: ChangeView, choose: (shot: Shot, index: number) => void,
                         replace: (value: Recipe) => void) {
   const canvas = get<HTMLCanvasElement>('preview'), strip = get('frames');
   const originalPerson = resolve(original());
   let current: Recipe, compare = false, quick = false;
-  let last = '', lastStrip = '', cacheKey = '';
+  let lastStrip = '', cacheKey = '', framesJob = 0;
   let cache: Surface;
-  let job = 0, framesJob = 0;
-  function redraw() {
-    job = 0;
-    const { view } = current;
-    const who = compare ? originalPerson : resolve(current);
-    const key = JSON.stringify([who, view.age]);
-    const w = Math.max(240, Math.min(800, 4 * Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio) / 4)));
-    const size = quick ? Math.min(w, 340) : w;
-    const next = JSON.stringify([key, view, size, quick]);
-    if (last === next) return;
+  const player = playback(mesh, rig, canvas);
+  const modelKey = (face: Identity, age: number) => JSON.stringify([{ ...face, motion: undefined }, age]);
+  function refresh() {
+    const who = compare ? { ...originalPerson, motion: current.motion } : resolve(current);
+    const key = modelKey(who, current.view.age);
     if (cacheKey !== key) {
-      cache = surface(mesh, who, view.age);
+      cache = surface(mesh, who, current.view.age);
       cacheKey = key;
     }
-    show(canvas, !quick && size < 600 ? reduce2(render(cache, view, 2 * size)) : render(cache, view, size, quick));
-    last = next;
+    player.sync(current, who, cache, quick);
   }
-  function schedule() { if (!job) job = requestAnimationFrame(redraw); }
-  new ResizeObserver(schedule).observe(canvas);
 
   // One frame at a time. Discard obsolete thumbnails when the recipe changes.
   function updateStrip() {
     const out = plan(current);
-    const key = JSON.stringify(out.shots);
+    const key = JSON.stringify(out.shots, (key, value) => key === 'motion' ? undefined : value);
     if (lastStrip !== key) {
       cancelAnimationFrame(framesJob);
       lastStrip = key;
@@ -56,7 +49,7 @@ export function preview(mesh: Mesh, setView: ChangeView, choose: (shot: Shot, in
       let index = 0, previous = '', model: Surface;
       const draw = () => {
         const { person, view } = out.shots[index];
-        const sig = JSON.stringify([person, view.age]);
+        const sig = modelKey(person, view.age);
         if (sig !== previous) {
           model = cacheKey === sig ? cache : surface(mesh, person, view.age);
           previous = sig;
@@ -83,7 +76,7 @@ export function preview(mesh: Mesh, setView: ChangeView, choose: (shot: Shot, in
       b.classList.toggle('active', Number(b.dataset.turn) === r.view.yaw && r.view.pitch === 0);
     for (const b of document.querySelectorAll<HTMLElement>('#presets button'))
       b.classList.toggle('active', b.dataset.person === JSON.stringify(resolve(r)));
-    schedule();
+    refresh();
     if (!drag) updateStrip();
   }
   function toggle(on: boolean) {
@@ -91,7 +84,7 @@ export function preview(mesh: Mesh, setView: ChangeView, choose: (shot: Shot, in
     get('original-tag').hidden = !on;
     btn('compare').setAttribute('aria-pressed', String(on));
     btn('compare').textContent = on ? 'Return to edits' : 'Compare original';
-    schedule();
+    refresh();
   }
   btn('compare').onclick = () => toggle(!compare);
   for (const b of document.querySelectorAll<HTMLElement>('[data-turn]'))
@@ -101,15 +94,17 @@ export function preview(mesh: Mesh, setView: ChangeView, choose: (shot: Shot, in
   const pitch = (p: number) => Math.max(-40, Math.min(40, Math.round(p)));
   canvas.onpointerdown = e => {
     if (e.button !== 0 || start) return;
+    if (player.touching()) { player.hit(e); return; }
     canvas.setPointerCapture(e.pointerId);
     start = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: current.view.yaw, pitch: current.view.pitch };
   };
   canvas.onpointermove = e => {
-    if (!start || start.id !== e.pointerId) return;
+    if (!start || start.id !== e.pointerId) { player.move(e); return; }
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     setView(yaw(start.yaw + 200 * dx / canvas.clientWidth), pitch(start.pitch - 100 * dy / canvas.clientHeight), true);
   };
   canvas.onlostpointercapture = () => {
+    if (!start) { player.endTouch(); return; }
     start = undefined;
     setView(current.view.yaw, current.view.pitch, false);
   };

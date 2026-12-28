@@ -13,6 +13,9 @@ and mouth attachment points. Exercise the unchanged original and a non-default i
 
 Install the locked development tools with `npm ci`. Run `npm run typecheck`, `npm test` and `npm run build`.
 See [Reference Studio](docs/reference-studio.md) for file formats, calibration and browser checks.
+Keep behavior tied to the original controller. Test actual blink, gesture, pose hold and
+take playback across identities. Rebuild the generated motion library with
+`node tools/bake-motion.mjs` when changing its source anatomy, channel order or solver.
 Build and render are separate checks. The expensive WebGPU simulation opens only on explicit request.
 Never infer a person's appearance from a name. Distinguish supplied measurements, procedural changes
 and the original artist's fitted data. Retain only intentional, portable work products.

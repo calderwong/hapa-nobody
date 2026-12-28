@@ -61,6 +61,7 @@
             <option value="portrait">Portrait</option><option value="clay">Clay</option>
             <option value="wire">Wireframe</option><option value="depth">Depth</option><option value="normals">Normals</option>
           </select>
+          <button id="play" class="transport" title="Pause or resume motion" aria-pressed="true">Pause</button>
           <button id="compare" aria-pressed="false" title="Compare with the original at this age">Compare original</button>
           <button id="center" aria-label="Reset camera" title="Reset camera" class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg></button>
         </div>
@@ -70,11 +71,12 @@
             <span class="corners"></span>
             <div class="stamp" id="original-tag" hidden>Original · preview only</div>
           </div>
+          <button class="stage-action" id="perform" title="Perform a gesture or adjust motion">Motion</button>
           <div id="loading" role="status">Preparing the head…</div>
         </div>
         <div class="orbit">
           <output id="pose" class="mono"></output>
-          <span class="subtle">Drag to rotate</span>
+          <span id="hint" class="subtle">Drag to rotate</span>
           <div class="angles"><button data-turn="-90" title="Left profile">−90°</button><button data-turn="0">Front</button><button data-turn="90" title="Right profile">+90°</button></div>
         </div>
       </div>
@@ -93,10 +95,41 @@
 
     <aside class="controls" aria-label="Generation controls">
       <div class="tabs" role="tablist" aria-label="Settings">
+        <button role="tab" aria-controls="motion" id="tab-motion" aria-selected="false">Motion</button>
         <button role="tab" aria-controls="shape" id="tab-shape" aria-selected="true">Shape</button>
         <button role="tab" aria-controls="look" id="tab-look" aria-selected="false">Look</button>
         <button role="tab" aria-controls="sheet" id="tab-sheet" aria-selected="false">Sheet</button>
       </div>
+      <section id="motion" role="tabpanel" aria-labelledby="tab-motion" hidden>
+        <div class="row"><h2>Performance</h2><button class="text" id="restart">↺ Replay</button></div>
+        <div class="motion-buttons" aria-label="Facial actions">
+          <button data-cue="hatirlaGul">Smile</button><button data-cue="tekKas">Brow</button><button data-cue="blink">Blink</button>
+          <button data-cue="kikir">Laugh</button><button data-cue="icCek">Sigh</button><button data-cue="etrafaBak">Glance</button>
+        </div>
+        <div class="row cue-menu">
+          <select id="action" aria-label="Choose a gesture"></select>
+          <button id="cue">Play</button>
+        </div>
+        <div class="row motion-state"><span class="subtle" id="feeling"></span><span class="mono quiet" id="elapsed"></span></div>
+        <div class="motion-pair">
+          <button id="interact" aria-pressed="false" title="Drag the skin and watch the reaction">Touch face</button>
+          <button id="rest" aria-pressed="false" title="Show the neutral export pose">Neutral</button>
+        </div>
+        <label class="follow"><input type="checkbox" id="follow" checked> Follow pointer</label>
+        <div class="motion-pair">
+          <button id="motion-frame">Frame PNG</button>
+          <button id="compare-motion">Side by side</button>
+        </div>
+        <button class="wide" id="take">Record a take…</button>
+        <h3>Idle character</h3>
+        <div class="field"><label for="style">Style</label><select id="style"></select></div>
+        <div id="motion-dials"></div>
+        <div class="row seed"><label for="motion-seed">Motion seed</label><input id="motion-seed" type="number" min="0" max="999999" inputmode="numeric">
+          <button id="reseed" aria-label="Randomize motion seed">New</button></div>
+        <label class="follow"><input type="checkbox" id="linked" checked> Use the identity seed</label>
+        <p class="subtle">100 is the original setting for this age. Save recipe keeps these controls. Replay starts the same idle sequence. Turn off pointer tracking for an uninterrupted take.</p>
+        <p class="subtle">Frame PNG saves the pose on screen. Regular exports and the strip below the portrait use the neutral mesh.</p>
+      </section>
       <section id="shape" role="tabpanel" aria-labelledby="tab-shape">
         <div class="row"><h2>Proportions</h2><button class="text" id="zero">Zero trims</button></div>
         <div id="features"></div>

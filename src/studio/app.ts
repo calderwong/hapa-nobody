@@ -8,6 +8,12 @@ import { shapeFrom } from '../identity/shape.ts';
 import { preset, shotPreset } from '../identity/shots.ts';
 import { History } from './history.ts';
 import { preview } from './preview.ts';
+import { decodeRig, type Rig } from './rig.ts';
+import { motionPanel } from './motion-panel.ts';
+import { takeDialog } from './take-dialog.ts';
+import { TAKE, parseTake } from '../motion/take.ts';
+import { compareMotion } from './compare-motion.ts';
+import './motion.css';
 import { dials } from './panels.ts';
 import { addReference } from './measure.ts';
 import { exportDialog, simulationDialog, helpDialog } from './export.ts';
@@ -15,11 +21,12 @@ import { filename } from './pack.ts';
 import { appendCredits } from '../credits.ts';
 import { modal, btn, download, errorText, get, input, jsonBlob, notice, select } from './ui.ts';
 
-function start(mesh: Mesh) {
+function start(mesh: Mesh, rig: Rig) {
   const state = new History(preset('Rowan'));
   const current = () => state.value;
   const syncDials = dials(change);
-  const syncPreview = preview(mesh,
+  const syncMotion = motionPanel(change);
+  const syncPreview = preview(mesh, rig,
     (yaw, pitch, drag) => change(r => Object.assign(r.view, { yaw, pitch }), drag ? 'orbit' : undefined),
     shot => change(r => {
       if (r.seed !== shot.person.seed) {
@@ -32,6 +39,7 @@ function start(mesh: Mesh) {
   function sync(drag = false) {
     const r = current();
     syncDials(r, drag);
+    syncMotion(r);
     syncPreview(r, drag);
     btn('undo').disabled = !state.canUndo; btn('redo').disabled = !state.canRedo;
   }
@@ -44,7 +52,7 @@ function start(mesh: Mesh) {
     mutate(copy);
     replace(copy, group);
   }
-  const tabs = ['shape', 'look', 'sheet'];
+  const tabs = ['motion', 'shape', 'look', 'sheet'];
   function tab(which: string) {
     tabs.forEach(id => {
       const active = id === which;
@@ -60,7 +68,7 @@ function start(mesh: Mesh) {
     t.onkeydown = e => {
       if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
       e.preventDefault();
-      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
+      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
       tab(next); btn('tab-' + next).focus();
     };
   });
@@ -120,7 +128,12 @@ function start(mesh: Mesh) {
     if (!f) return;
     try {
       if (f.size > MAX_DOCUMENT) throw Error('File exceeds the document limit.');
-      const loaded = parseDocument(await f.text());
+      const source = await f.text();
+      if (f.size <= 4096 && JSON.parse(source)?.schema === TAKE) {
+        takeDialog(mesh, rig, current(), parseTake(source));
+        return;
+      }
+      const loaded = parseDocument(source);
       if (loaded.schema === LINEUP) {
         exportDialog(mesh, loaded.members[0], 'preview', loaded);
         return;
@@ -172,7 +185,13 @@ function start(mesh: Mesh) {
   btn('open-detail').onclick = () => simulationDialog(current(), detail => change(r => upgrade(r).detail = detail));
   btn('help').onclick = helpDialog;
   btn('credits').onclick = () => appendCredits(modal('The original Nobody').content);
-  tab('shape');
+  btn('take').onclick = () => takeDialog(mesh, rig, current());
+  btn('compare-motion').onclick = () => compareMotion(mesh, rig, current());
+  btn('perform').onclick = () => {
+    tab('motion');
+    if (matchMedia('(max-width: 1000px)').matches) get('motion').scrollIntoView({ block: 'start' });
+  };
+  tab('motion');
   sync();
   get('loading').hidden = true;
 }
@@ -182,7 +201,8 @@ async function main() {
     throw Error('Open the downloaded file locally or use localhost or HTTPS to enable identity and image controls.');
   const bytes = Uint8Array.from(atob(packed), c => c.charCodeAt(0));
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  start(decodeMesh(await new Response(stream).arrayBuffer()));
+  const mesh = decodeMesh(await new Response(stream).arrayBuffer());
+  start(mesh, await decodeRig(mesh));
 }
 main().catch(e => {
   get('loading').textContent = 'Could not open the studio. ' + errorText(e);

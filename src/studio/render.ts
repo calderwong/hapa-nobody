@@ -1,5 +1,5 @@
 import type { View } from '../identity/recipe.ts';
-import { type Surface, bound } from './surface.ts';
+import { type Surface, bound, eyeSize } from './surface.ts';
 import { shadowMap, visibility } from './shadow.ts';
 
 const rad = Math.PI / 180;
@@ -35,6 +35,8 @@ export function camera(view: View, width: number, height: number) {
 
 function illuminate(model: Surface, view: View, p: Float32Array, n: Float32Array, draft: boolean) {
   const color = new Float32Array(n.length);
+  const oral = model.skinCount + 2 * eyeSize;
+  const live = model.pos.length > 3 * oral;
   const az = rad * view.light, el = rad * view.elevation;
   const lx = Math.cos(el) * Math.sin(az), ly = Math.sin(el), lz = Math.cos(el) * Math.cos(az);
   const inv = 1 / Math.max(1e-8, Math.sqrt(lx * lx + ly * ly + (1 + lz) ** 2));
@@ -50,7 +52,7 @@ function illuminate(model: Surface, view: View, p: Float32Array, n: Float32Array
       color[i] = color[i + 1] = color[i + 2] = 255 * bound((p[i + 2] + .113) / .244);
       continue;
     }
-    const eye = v >= model.skinCount;
+    const eye = v >= model.skinCount && v < oral;
     const d = lx * x + ly * y + lz * z;
     const exposed = map ? visibility(map, i) : 1;
     const ao = model.ao[v];
@@ -58,10 +60,19 @@ function illuminate(model: Surface, view: View, p: Float32Array, n: Float32Array
     const bounce = .89 * Math.sqrt(fill) * (.69 + .22 * y - .13 * x * Math.sin(az));
     const rim = bound(1 - Math.abs(z)) ** 3 * (.55 + .45 * bound(-x * Math.sin(az) + y));
     const spec = bound((d + z) * inv);
-    const glint = exposed * (eye ? 230 * spec ** 550 : 20 * spec ** 31 + 7 * spec ** 9);
+    const cornea = eye && live && z > .65 ?
+      188 * bound(1 - 38 * ((x + .19) ** 2 + (y - .13) ** 2)) ** 2 +
+       72 * bound(1 - 52 * ((x - .225) ** 2 + (y - .09) ** 2)) ** 2 : 0;
+    const glint = cornea + exposed * (eye ? 230 * spec ** 550 : 20 * spec ** 31 + 7 * spec ** 9);
     const occlusion = (.19 + .81 * ao) * (.55 + .45 * ao);
     for (let k = 0; k < 3; k++) {
       const base = f === 'portrait' ? model.color[i + k] : f === 'wire' ? 29 + k * 17 : 210 - k * 15;
+      if (v >= oral && f === 'portrait') {
+        // The surrounding mouth blocks direct studio light. Keep a warm,
+        // soft reflection from the front instead of a mirror-like wet glint.
+        color[i + k] = base * (.16 + ao * (.59 + .30 * Math.max(0,z))) + glint * .23;
+        continue;
+      }
       const sky = (.06 + bounce * (.88 + k * .13)) * occlusion;
       const warm = key * (.81 - .043 * k) * (.46 + .54 * ao);
       color[i + k] = base * (sky + warm) + (rim * (56 + 18 * k) * ao + glint * (.98 - k * .035));

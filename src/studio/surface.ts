@@ -7,7 +7,7 @@ const iris = { brown: [101, 66, 43], hazel: [116, 102, 68], blue: [91, 123, 143]
 // Radial samples concentrate detail at the pupil, iris and limbus.
 const rings = [0, .08, .15, .161, .167, .205, .26, .31, .376, .415, .46, .48, .49, .51,
   .55, .61, .68, .78, .90, 1.04, 1.22, 1.45, 1.7, 2, 2.4, 2.8, Math.PI];
-const slices = 56, eyeSize = slices * rings.length;
+export const slices = 56, eyeSize = slices * rings.length;
 
 export function surface(mesh: Mesh, person: Identity, age: number) {
   const { pos: skin, eyes, scale } = pose(mesh, person, age);
@@ -74,7 +74,7 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
       }
     }
   }
-  return { pos, n, geometric, faces, ao, color, collar, skinCount: skin.length / 3, age, seed: person.seed };
+  return { pos, n, geometric, faces, ao, color, collar, eyes, scale, skinCount: skin.length / 3, age, seed: person.seed };
 }
 export type Surface = ReturnType<typeof surface>;
 

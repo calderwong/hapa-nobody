@@ -1,3 +1,4 @@
+import type { Motion } from '../identity/motion.ts';
 import type { Hair } from '../identity/recipe.ts';
 import type { Shape } from '../identity/shape.ts';
 import type { Iris } from '../goz/kisilik.ts';
@@ -7,6 +8,7 @@ export interface Kisi {
   /** Optional rest-shape and material controls. Legacy inputs keep the original tables. */
   shape?: Shape;
   hair?: Hair;
+  motion?: Motion;
   tint?: [number, number];
   goz?: { iris: Iris };
   ad: string; /** Her rastgelelik bundan türer. */ tohum: number; /** yıl, 25–75 */ yas: number; /** 1 erkek, 0 kadın */ erkek: number;

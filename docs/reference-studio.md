@@ -2,6 +2,10 @@
 
 Use **studio.html** to find a face quickly, match a few proportions, then draw the same person across different shots. Save **one recipe per identity**. Save **one setup per job** to reuse the same camera and light on someone else. When skin, eyes and individual hairs matter, send the chosen face to **index.html** once and capture several views there.
 
+Based on [Nobody](https://github.com/EddizEge/nobody) by [Ediz Ege Mercan](https://github.com/EddizEge).
+[Meet him](https://lab.edizegemercan.com/play/nobody/) · [Watch the film](https://lab.edizegemercan.com/posts/nobody/#film) · [Article](https://lab.edizegemercan.com/posts/nobody/) · [Full research and code credits](../NOTICE.md#credits).
+The original measurements came from Gemini portraits. Mercan credits Claude Opus 5.6 in Claude Code with the original code and measurement scripts.
+
 Both pages work offline after the build. There is no generation service, account, model download or API key.
 
 ## First run
@@ -37,6 +41,38 @@ Left and right refer to the image on your screen. Drag a mark to correct it. **A
 **Use fitted proportions** sets influence to 100% and clears trims on measured features. Check the front and both profiles. If a feature hits a limit, check your placement and perspective first. Reduce **Reference influence** for a looser interpretation. Cheek fullness and brow ridge are artistic controls. Eye spacing remains tied to the original eye attachments.
 
 **Current error** is the weighted RMS discrepancy of the chosen ratios after seed and trim changes. Front distances are measured in units of pupil spacing. Profiles use nose-root to upper-lip distance. A value of 2% means about 0.02 of those baselines. It cannot tell you how much a portrait resembles someone.
+
+## Motion and replay
+
+Open **Motion** and let the portrait sit for half a minute. The idle engine schedules glances, blinks, changes of posture and small facial actions on its own. Click **Smile**, **Brow**, **Laugh** or a gesture from the menu to interrupt it. The expression relaxes back into the idle sequence. A remembered smile has a lead-in. Click **Touch face** and pull a cheek to see local movement and a reaction. Switch Touch face off to orbit again.
+
+**Pause** holds the current expression while you change the camera. Space does the same when the portrait has focus. **Neutral** shows the unanimated surface used by the shot strip, regular still exports and OBJ. **Frame PNG** saves the live pose at the sheet width. The viewer stops advancing behind a dialog or hidden tab. Reduced-motion users start on Neutral and can press Play.
+
+**Side by side** compares the original with the current face. Choose **Original + studio faces** for a cast, or add up to three saved recipes. Same performance shares the lead actor, age and camera. Individual performances use each recipe’s own settings. **Save lineup** preserves the recipes in that comparison, with the shared age and fixed motion seed when synchronized.
+
+### Directing a face
+
+Style is a starting point. Each dial is a percentage relative to the original behavior at the selected age. The age model is applied first. A 100% setting leaves that channel unchanged.
+
+| Control | What changes |
+| --- | --- |
+| Idle frequency | Spacing of spontaneous gestures. Actions take their original time to play. |
+| Expression | Intensity of expressive muscle commands and reactions. |
+| Head movement | Slow posture shifts and the movement accompanying gestures. |
+| Blink rate | Spacing of spontaneous blinks. Reflexes and the greeting have their own timing. |
+| Breathing rate | Lengths of inhalation, exhalation and rest. |
+| Eye contact | How long attention holds and how often the eyes drift away. |
+| Warmth | Resting cheeks, brow and mouth corners, and tendency to smile. |
+
+**Save recipe** stores these settings. By default each identity gets its own behavior stream. Uncheck **Use the identity seed** to choose a motion seed without changing appearance. Select **New** beside the motion seed for a fresh sequence. To repeat an idle exactly, turn **Follow pointer** off, click **Replay**, then leave the face untouched. A recipe starts a performance from the beginning. It does not store the elapsed time or input history.
+
+### Reusing a take
+
+1. Open **Record a take**. Choose 4, 8 or 12 seconds. Leave both cues on Natural idle for an uninterrupted performance. Otherwise choose actions at the two labeled times. Play or scrub the preview.
+2. **Save take** writes a small file with just the age, seven dials, resolved motion seed, duration and cues. Select another face, then choose **Load take** inside this dialog or open the file with **Open recipe**. The new subject retains its appearance, camera and lighting. **Use current dials** returns to that subject’s initial take.
+3. **Export clip** renders at 24 fps on a fixed clock. WebM uses VP8 at 512 × 640 when the browser provides a compatible encoder. Animated PNG is a lossless 320 × 400 option. Both are silent. The encoded data has a 64 MiB ceiling. A shorter take uses less memory. Cancel or close to stop.
+
+For higher detail, open the simulation, then its **Motion** panel. Direct the same native gestures and tune the same controls while the face stays loaded. Pause to hold a pose, capture a PNG or make a detailed set. **Restore** brings back the initial dials. Changes there travel in the captured ZIP’s identity recipe.
 
 ## What each dial changes
 
@@ -109,7 +145,8 @@ Input images stay in the local marking session. Closing it releases the canvases
 
 | File | Contents |
 | --- | --- |
-| `identity.nobody.json` | `hapa-nobody/identity@1`, or `@2` for hair tone, detailed options and tenth-precision capture values. Both versions open in Studio and the CLI. |
+| `identity.nobody.json` | `hapa-nobody/identity@1`, or `@2` for optional motion, hair tone, detailed options and tenth-precision capture values. Both versions open in Studio and the CLI. |
+| `*.nobody-take.json` | `hapa-nobody/take@1` with fixed behavior seed, age, two optional native actions, dials and length. No source or subject measurements. |
 | `setup.nobody-shots.json` | `hapa-nobody/shots@1` with view and sheet settings only. |
 | `lineup.nobody.json` | `hapa-nobody/lineup@1` ordered recipes and age/pose choices. Repeated IDs can represent different revisions. |
 | `manifest.json` | A list of resolved frames and their positions in the sheet for Studio. Detailed captures use `hapa-nobody/detail@2` with an embedded replay recipe. |
@@ -124,7 +161,13 @@ The original [Nobody](https://github.com/EddizEge/nobody) by Ediz Ege Mercan enc
 
 The original page builds its data on the visitor’s machine. At startup it compiles WebGPU pipelines while workers prepare the subdivided skin, pores, cloth, hair and age data. The upstream reference run describes 197,162 hairs and a 51,855-tetrahedron tissue model. A quality switch can lower the cost of drawing each frame while leaving much of this startup work in place.
 
-Studio moves geometry preparation to build time. Its 738 kB HTML contains its own mesh and renderer. The separate 3.41 MB viewer carries the simulation. Neither choosing a seed nor fitting a reference opens that viewer. A CLI render constructs its mesh once per job, including a whole lineup. A detailed set reuses one loaded face, worker and GPU buffers to vary camera or light. Changing the underlying face still requires a new simulation launch.
+Studio moves geometry preparation to build time. Its roughly 1.6 MB HTML contains its own mesh, renderer and motion responses. The separate WebGPU viewer carries the simulation. Neither choosing a seed nor fitting a reference opens that viewer. A CLI render constructs its mesh once per job, including a whole lineup. A detailed set reuses one loaded face, worker and GPU buffers to vary camera or light. Changing the underlying face still requires a new simulation launch.
+
+### How the face moves
+
+Both pages run the original 120 Hz behavior and gaze controllers. In Studio, 17 paired muscle responses drive the proxy mesh. Jaw angles, lateral displacement, pressure, swallowing, independent eyelid paths and eye rotations are layered onto the posed head. The neck blends toward the shoulders during head movement. The full simulation retains its tissue solver, strand hair, skin and physical tools. The quick path approximates contact, skin, lighting and hair. It cannot reproduce all of the full solver’s nonlinear combinations.
+
+The generated motion data is an application asset derived from the same licensed tables as the high-detail renderer. Run `node tools/bake-motion.mjs` after changes to the solver, proxy, muscle order or measured poses. It performs bounded offline solves and resamples the eyelid path at each age anchor. Ordinary builds reuse the checked-in data. Neutral shots bypass motion and retain their original deterministic path.
 
 ### Where to change behavior
 
@@ -133,6 +176,8 @@ Studio moves geometry preparation to build time. Its 738 kB HTML contains its ow
 | `src/identity/recipe.ts` and `reference.ts` | Validate portable inputs and issue IDs independently of names and seeds. Fit bounded, weighted proportions against the age-specific model. Blend each observed axis with the seed, then apply its manual trim. |
 | `src/identity/shape.ts`, `src/kafes/kafa.ts` and `src/yas/` | Apply a smooth position-based displacement to the 58-year rest surface and scale it with the age field. Protect eye contact and the neck seam. Preserve topology, UV assignments and the original `Kisi.ad` lookup key. |
 | `tools/model.mjs`, `tools/occlusion.mjs` and `vite.config.ts` | At build time pack the existing 27,841-vertex proxy, three age deltas, masks and occlusion. Store coordinates in 0.01 mm units and embed the compressed data in Studio. |
+| `src/identity/motion.ts`, `src/motion/` and `src/sayfa/hal.ts` | Validate motion settings and portable takes. Run the native actor and apply the chosen dials after age interpolation. |
+| `src/studio/rig.ts`, `mouth.ts` and `tools/bake-motion.mjs` | Calibrate and apply lightweight 3D facial responses and mouth geometry. |
 | `src/studio/` and `tools/reference.mjs` | Reuse the CPU projection, rasterizer, materials, captions, shot planning and export geometry in the browser and CLI. |
 | `src/sayfa/`, `src/cizici/`, `src/kil/` and `src/doku/` | Send validated inputs to the scene and compute workers. The detailed path uses the 165,855-vertex head, original simulation, strand shading and multisampled captures. Restore live drawing after the series. |
 

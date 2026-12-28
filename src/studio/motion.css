@@ -1,0 +1,66 @@
+/* Motion controls live beside, never inside, the exportable canvas. */
+dialog.take-dialog { width: min(770px,96vw); }
+.take-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.take-grid canvas { width: 100%; display: block; border-radius: 7px; }
+.take-grid .live-options { margin-top: 15px; }
+#take-seek { flex: 1; min-width: 50px; accent-color: var(--gold); }
+.take-grid .field { margin: 0 0 13px; }
+.take-grid select { width: 65%; font-size: 13px; }
+#encode { width: 100%; margin-top: 16px; }
+@media(max-width: 740px) {
+  .take-grid { grid-template-columns: 1fr; gap: 14px; }
+  .take-grid canvas { width: min(100%, 32vh); margin-inline: auto; }
+  .take-grid .field { margin-bottom: 6px; }
+}
+dialog.compare-motion { width: fit-content; max-width: 96vw; }
+.live-grid { display: grid; grid-template-columns: repeat(var(--members), minmax(0, 1fr)); gap: 10px; margin-block: 18px; }
+.live-grid figure { margin: 0; min-width: 0; width: min(calc(86vw / var(--members)), 43vh, 490px); }
+.live-grid canvas { display: block; width: 100%; aspect-ratio: 4/5; border-radius: 7px; }
+.live-grid figcaption { font: 16px var(--serif); text-align: center; color: var(--ink); margin-top: 8px; overflow-wrap: anywhere; }
+.live-options { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.live-options button, .live-options select { font-size: 13px; padding: 6px 9px; min-height: 32px; }
+.live-options .mono { margin-left: auto; color: var(--gold); }
+@media (max-width: 740px) {
+  dialog.compare-motion { padding-inline: 12px; width: 96vw; }
+  .live-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .live-grid figure { width: 100%; }
+  .live-grid figcaption { font-size: 13px; }
+  .live-options button, .live-options select { font-size: 12px; padding-inline: 6px; }
+}
+.motion-buttons, .motion-pair { display: grid; gap: 6px; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.motion-pair { grid-template-columns: 1fr 1fr; margin-top: 9px; }
+.motion-buttons button, .motion-pair button, #take, .cue-menu button, .cue-menu select { min-height: 32px; padding: 5px; font-size: 12px; }
+.cue-menu { margin-top: 7px; align-items: stretch; }
+.cue-menu select { flex: 1; min-width: 0; padding-inline: 9px; }
+.cue-menu button { min-width: 67px; }
+#motion .field { margin-top: 12px; }
+#motion .field select { min-width: 126px; }
+#motion .follow { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; cursor: pointer; }
+#motion input[type=checkbox] { accent-color: var(--gold); margin-left: 0; }
+.motion-state { min-height: 24px; margin-top: 6px; padding-block: 4px; }
+#feeling { color: var(--gold); }
+#take { margin-top: 7px; }
+#motion-dials .slider { margin-top: 11px; }
+#motion-dials label { font-size: 12px; }
+#motion .seed input { width: 83px; }
+#motion h3 { margin-top: 16px; padding-top: 15px; }
+.tabs button { font-size: 13px; padding: 4px; }
+#play { min-width: 65px; }
+#play::before { content: '▶'; font-size: .8em; margin-right: 6px; }
+#play[aria-pressed=true]::before { content: 'Ⅱ'; font-weight: 800; }
+#stage.touch #preview { cursor: crosshair; }
+#stage.touch #preview:active { cursor: grabbing; }
+.stage-action { position: absolute; bottom: 14px; right: 14px; background: #0b1320ca; color: #ffdb98; font-size: 11px; padding: 5px 9px; border-radius: 16px; min-height: 27px; }
+body:has(#tab-motion[aria-selected=true]) #perform { display:none; }
+@media (max-width: 1000px) {
+  .toolbar { gap: 4px; padding-inline: 7px; }
+  .toolbar button, .toolbar select { font-size: 12px; padding-inline: 6px; }
+  .toolbar .icon { width: 27px; min-width: 27px; }
+  body:has(#tab-motion[aria-selected=true]) #perform { display: block; }
+}
+@media (max-width: 395px) {
+  .toolbar select { max-width: 82px; }
+  #play { min-width: 48px; }
+  #play::before { display:none; }
+  #compare { padding-inline: 4px; font-size: 11px; }
+}

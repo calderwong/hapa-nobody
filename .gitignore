@@ -9,4 +9,5 @@ exports/
 runtime/
 *.nobody.json
 *.nobody-shots.json
+*.nobody-take.json
 .DS_Store

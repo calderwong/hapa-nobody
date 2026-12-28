@@ -1,3 +1,4 @@
+import { motionControls } from './motion-controls.ts';
 import { captureRecipe, detailShots, type DetailedViews } from '../identity/detail.ts';
 import { applySetup, DETAIL_SCHEMA, original, type Identity, type Setup } from '../identity/recipe.ts';
 import { plan } from '../identity/shots.ts';
@@ -76,7 +77,7 @@ export function captureControl(command: Command, person: Identity, config?: Deta
   dialog.setAttribute('aria-label', 'Detailed references');
   frame.textContent = 'Save frame PNG';
   frame.title = 'Save the detailed viewer image without the controls';
-  const lock = (busy: boolean) => { frame.disabled = series.disabled = busy; };
+  const lock = (busy: boolean) => { frame.disabled = series.disabled = busy; motion.lock(busy); };
   const report = (e: unknown) => {
     status.textContent = e instanceof Error ? e.message.split('\n')[0].slice(0, 160) : 'Capture failed.';
   };
@@ -152,6 +153,7 @@ export function captureControl(command: Command, person: Identity, config?: Deta
       }
     };
   }
+  const motion = motionControls(root, person, command, report);
   root.append(status);
   document.body.append(root);
   return {

@@ -46,8 +46,8 @@ export function pose(mesh: Mesh, person: Identity, age: number) {
 }
 
 /** Area-weighted smooth surface normals, in the original right-handed frame. */
-export function normals(pos: Float32Array, faces: Uint16Array): Float32Array {
-  const out = new Float32Array(pos.length);
+export function normals(pos: Float32Array, faces: Uint16Array, out: Float32Array = new Float32Array(pos.length)): Float32Array {
+  out.fill(0);
   for (let i = 0; i < faces.length; i += 3) {
     const a = faces[i] * 3, b = faces[i + 1] * 3, c = faces[i + 2] * 3;
     const u = pos[b] - pos[a], v = pos[b + 1] - pos[a + 1], w = pos[b + 2] - pos[a + 2];

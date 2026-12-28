@@ -10,9 +10,10 @@
 > Facial Action Coding System. [Read the complete credits offline](NOTICE.md#credits).
 
 **Start with [Reference Studio](docs/reference-studio.md).** Create a face with a seed,
-ten shape controls and optional front or side references. Save an editable identity, reuse a
-shot setup across different people, or compare two to five faces on one sheet. Studio runs
-on the CPU. Open the detailed WebGPU simulation only when you need it.
+ten shape controls and optional front or side references. Watch it breathe, look around
+and react. **Motion → Side by side** puts several faces under the same performance.
+**Record a take** saves reusable timing and silent animation. Studio runs on the CPU.
+Open the detailed WebGPU simulation only when you need it.
 
 This fork starts with one measured fictional head. It retains the original facial structure,
 age model, strand layout and expressions. The source portraits and the original fitting
@@ -30,7 +31,10 @@ npm run references -- --preset Rowan --out exports/rowan
 
 - **studio.html** runs offline without WebGPU or network requests. For the editor alone use
   `npm run build:studio`. Choose **Add reference → Try a sample** to walk through a fit.
-- **Save recipe** stores the face, measurements and shot settings. **Export → Reference pack**
+- [**Motion**](docs/reference-studio.md#motion-and-replay) controls idle timing, expressiveness,
+  movement, blinking, breathing, attention and warmth. The animation seed can follow
+  the identity or be held constant across faces. Replay and export work offline.
+- **Save recipe** stores the face, measurements, motion and shot settings. **Export → Reference pack**
   writes individual PNGs, a sheet, a shot manifest and the recipe. **Open recipe** restores the edits.
 - **Sheet → Save setup** transfers camera, age, light, finish and shot list to a different face.
   **Compare saved faces** applies the current framing to one to four additional recipes.

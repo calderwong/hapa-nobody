@@ -1,0 +1,161 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ADAM } from '../src/sozlesme/kisi.ts';
+import { Canli } from '../src/huy/canli.ts';
+import { IS_AD } from '../src/huy/mizac.ts';
+import { Huylu } from '../src/sayfa/hal.ts';
+import { icYas } from '../src/yas/yas.ts';
+import { ACTIONS, isCue } from '../src/motion/behavior.ts';
+import { Player } from '../src/motion/player.ts';
+import { TakePlayer, parseTake, takeFor, FPS } from '../src/motion/take.ts';
+import { NATURAL, STYLES, dialKeys } from '../src/identity/motion.ts';
+import { personFrom } from '../src/identity/person.ts';
+import { resolve, original, parseRecipe, upgrade, validate, readFace, shotSetup } from '../src/identity/recipe.ts';
+import { detailedPath, captureRecipe } from '../src/identity/detail.ts';
+import { preset } from '../src/identity/shots.ts';
+import { buildMesh } from '../tools/model.mjs';
+import { surface } from '../src/studio/surface.ts';
+import { render } from '../src/studio/render.ts';
+import { decodeRig, LiveSurface } from '../src/studio/rig.ts';
+
+function customized(name = 'Vale') {
+  const r = upgrade(preset(name));
+  r.motion = { ...NATURAL, ...STYLES.Curious, seed: 854 };
+  return r;
+}
+function snapshot(h) {
+  return [...h.c.kas, ...h.bas, ...h.basYer, h.c.huy.cene, h.c.huy.ceneYan, h.c.rp, h.nefes.v,
+    ...['L','R'].flatMap(side => { const g = h.c.goz[side]; return [g.x,g.y,g.ust,g.alt,g.kapali]; })];
+}
+
+test('motion is optional, validated and travels through the detailed viewer and captured recipe', () => {
+  const legacy = original(), r = customized(), face = resolve(r);
+  assert.deepEqual(validate(legacy), legacy);
+  assert.deepEqual(validate(upgrade(legacy)), legacy);
+  assert.deepEqual(parseRecipe(JSON.stringify(r)), r);
+  assert.deepEqual(resolve({ ...r, motion: undefined }), (({motion,...rest})=>rest)(face));
+  const link = new URL(detailedPath(r, false, 12), 'file:///studio.html');
+  assert(!decodeURIComponent(link.hash).includes(r.name));
+  assert.deepEqual(readFace(link.hash), face);
+  assert.deepEqual(resolve(captureRecipe(face,shotSetup(r),false,12)), face);
+  assert.deepEqual(personFrom(face).motion, r.motion);
+  assert.equal(personFrom(resolve(original())), ADAM);
+  for (const bad of [{seed:-2},{seed:2.2},{breath:0},{activity:201},{warmth:null},{expression:1e8},{evil:1}]) {
+    const motion = { ...r.motion, ...bad };
+    assert.throws(() => validate({ ...r,motion }));
+    assert.throws(() => readFace('#face1=' + encodeURIComponent(JSON.stringify({...face,motion}))));
+  }
+  assert.throws(() => validate({ ...original(), motion: r.motion }));
+  assert.throws(() => validate({ ...r, motion:{} }));
+});
+
+test('the natural setting follows the upstream actor exactly at each age anchor', () => {
+  for (const age of [8,24,58,90]) {
+    const native = new Canli(ADAM,ADAM.tohum);
+    const person = personFrom({ ...resolve(preset('Rowan')),motion:{...NATURAL,seed:ADAM.tohum} });
+    const custom = new Huylu(person);
+    native.yasla(icYas(age)); custom.yasla(icYas(age));
+    native.karsila(false); custom.karsila(false);
+    for (let i=0; i<480; i++) {
+      const kamera = [0,.016,.77], isaret = i>=140 && i<280 ? [.12,.06,.38] : null;
+      if (i === 300) { native.huy.oyna('tekKas'); custom.cue('tekKas'); }
+      const source = native.adim(1/120,{ kamera,isaret,olay:[] });
+      const h = custom.adim(1/120,{kamera,isaret,olay:null,dokun:[]});
+      assert.deepEqual(h.c.kas, source.kas);
+      assert.deepEqual(h.c.goz, source.goz);
+      assert.deepEqual(h.c.bas, source.bas);
+      assert.deepEqual(h.c.huy.nefes, source.huy.nefes);
+      assert.equal(h.c.huy.cene, source.huy.cene);
+      assert.equal(h.c.rp, source.rp);
+    }
+  }
+});
+
+test('the same take survives rewind, changes of appearance, and arbitrary sample order', () => {
+  const r = customized();
+  const take = { ...takeFor(r), first:'kikir', second:'tekKas' };
+  assert.deepEqual(parseTake(JSON.stringify(take)), take);
+  const a = new TakePlayer(resolve(r),take), b = new TakePlayer(resolve(preset('Sen')),take);
+  for (const i of [0,19,26,46,56,135,155,0,35,133,191])
+    assert.deepEqual(snapshot(a.sample(i)), snapshot(b.sample(i)));
+  assert.throws(() => b.sample(8*FPS));
+  for (const bad of [{seconds:1000},{age:91},{first:'__proto__'},{second:'constructor'},
+    {motion:{...NATURAL}},{script:'x'},{first:false}])
+    assert.throws(() => parseTake(JSON.stringify({...take,...bad})));
+  assert.throws(() => parseTake(' '.repeat(4097)));
+});
+
+test('age interpolation, dial changes and repeated tuning are local to one actor', () => {
+  const c = new Player(resolve(customized()),58), source = new Player(resolve(original()),58);
+  const pick = actor => {
+    const { m, Y } = actor.actor.c.huy;
+    return [Y.ara, m.mimik, Y.hareket, Y.kirpAra, m.nefes[0], Y.gozIlgi, m.guler];
+  };
+  const start = pick(source);
+  for (const [i,key] of dialKeys.entries()) {
+    c.tune({ ...NATURAL, [key]:120 });
+    const values = pick(c);
+    assert.notEqual(values[i],start[i],key);
+    c.tune({ ...NATURAL, [key]:120 }); assert.deepEqual(pick(c),values);
+    c.age(8); c.age(58); assert.deepEqual(pick(c),values);
+    assert.deepEqual(pick(source),start);
+  }
+  c.tune(NATURAL); assert.deepEqual(pick(c),start);
+});
+
+test('spontaneous idles, reactions, independent eyelids and every native idle cue advance', () => {
+  const actor = new Player(resolve(customized()),38);
+  const states = new Set(), left = [], right = [], positions = [], breaths = [];
+  for (let i=0; i<24*36; i++) {
+    const h = actor.advance(1/24);
+    if (i > 4*24) for (const s of h.c.huy.is) states.add(s);
+    left.push(h.c.goz.L.kapali); right.push(h.c.goz.R.kapali);
+    positions.push(h.bas[0]); breaths.push(h.nefes.v);
+  }
+  assert(states.size>0);
+  assert(Math.max(...left)>.84 && Math.max(...right)>.84);
+  assert(left.some((v,i)=> Math.abs(v-right[i])>.001));
+  assert(Math.max(...positions)-Math.min(...positions)>.65);
+  assert(Math.max(...breaths)-Math.min(...breaths)>.35);
+  assert(IS_AD.every(isCue)); assert(!isCue('constructor'));
+  assert.throws(()=>actor.cue('custom-script'));
+  for (const name of [...Object.keys(ACTIONS),'startle','blink']) {
+    actor.cue(name);
+    const h = actor.advance(.15);
+    assert(snapshot(h).every(Number.isFinite), name);
+  }
+});
+
+test('the live rig changes real geometry while leaving neutral output and inherited topology intact', async () => {
+  const mesh = buildMesh(), rig = await decodeRig(mesh);
+  for (const [name,age] of [['Original',58],['Rowan',8],['Vale',24],['Sen',90]]) {
+    const r = preset(name), id = resolve(r), base = surface(mesh,id,age);
+    const before = render(base,r.view,128), live = new LiveSurface(mesh,rig,base);
+    const actor = new Player(id,age);
+    const a = live.update(actor.advance(.48)).pos.slice();
+    const blink = live.update(actor.advance(.45));
+    assert.notDeepEqual(a, blink.pos);
+    actor.cue('kikir');
+    const b = live.update(actor.advance(.64));
+    assert(b.pos.every(Number.isFinite)); assert(b.n.every(Number.isFinite));
+    assert(b.faces.every(v=>v<b.pos.length/3));
+    assert.deepEqual(b.faces.subarray(0,mesh.faces.length),mesh.faces);
+    assert.notDeepEqual(render(b,r.view,128).data,before.data);
+    assert.deepEqual(render(base,r.view,128).data,before.data);
+    const hold = b.pos.slice();
+    const pulled = live.update(actor.frame, {x:.035,y:-.03,z:.092,dx:.011,dy:.006,dz:.003});
+    assert.notDeepEqual(hold,pulled.pos);
+  }
+});
+
+test('the offline credits carry the complete source list, including measurement origins and external work', () => {
+  const text = f => readFileSync(new URL('../'+f,import.meta.url),'utf8');
+  const section = s => s.split('\n## Credits\n')[1].split('\n## License')[0].trim();
+  const readme = text('README.md'), notice = text('NOTICE.md');
+  assert.equal(section(notice), section(readme));
+  assert.match(notice,/Gemini portraits/);
+  for (const url of ['https://github.com/EddizEge)', 'https://github.com/EddizEge/nobody)',
+    'https://lab.edizegemercan.com/play/nobody/', 'https://lab.edizegemercan.com/posts/nobody/#film'])
+    assert(readme.includes(url) && notice.includes(url));
+});

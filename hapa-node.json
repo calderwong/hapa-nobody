@@ -3,7 +3,7 @@
   "name": "Hapa Nobody",
   "kind": "node",
   "status": "prototype",
-  "intention": "Explore and reproduce fictional face variants and reference views from the Nobody mesh without loading the full simulation for each edit.",
+  "intention": "Explore and reproduce fictional faces, motion takes and reference views from the Nobody mesh without loading the full simulation for each edit.",
   "repository": "https://github.com/calderwong/hapa-nobody",
   "upstream": "https://github.com/EddizEge/nobody",
   "license": "MIT",

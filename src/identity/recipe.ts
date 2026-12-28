@@ -1,3 +1,4 @@
+import { readMotion, type Motion } from './motion.ts';
 import { AXES, shapeFrom, type Shape } from './shape.ts';
 import { FIT_KEYS, LIMITS, PROFILE_KEYS, PROFILE_LIMITS, fit, type Reference } from './reference.ts';
 
@@ -29,6 +30,7 @@ export interface Identity {
   flush: number;
   iris: typeof IRIS[number];
   hair?: Hair;
+  motion?: Motion;
 }
 export interface Recipe extends Identity {
   schema: typeof SCHEMA | typeof EDIT_SCHEMA;
@@ -90,6 +92,7 @@ export function resolve(r: Recipe): Identity {
   }
   return {
     seed: r.seed, iris: r.iris,
+    ...(r.motion ? { motion: { ...r.motion } } : {}),
     ...(r.hair && r.hair !== 'natural' ? { hair: r.hair } : {}),
     shape: shapeFrom(k => adjusted(k, r.shape[k], keys.some(a => a === k) ? target[k] : undefined)),
     pigment: adjusted('pigment', r.pigment),
@@ -157,6 +160,7 @@ function readIdentity(p: Record<string, unknown>, precise: boolean): Identity {
     pigment: trim(p.pigment, 'pigment'),
     flush: trim(p.flush, 'flush'),
     ...(Object.hasOwn(p, 'hair') ? { hair: option(p.hair, 'hair', HAIR) } : {}),
+    ...(Object.hasOwn(p, 'motion') ? { motion: readMotion(p.motion) } : {}),
     iris: option(p.iris, 'iris', IRIS),
   };
 }
@@ -164,6 +168,7 @@ export function validate(input: unknown): Recipe {
   const extended = !!input && typeof input === 'object' && 'schema' in input && input.schema === EDIT_SCHEMA;
   const fields = [...IDENTITY_KEYS, 'schema', 'id', 'name', 'variation', 'references', 'influence', 'view', 'sheet'];
   if (extended) fields.push('detail', 'hair');
+  if (extended && Object.hasOwn(input as object, 'motion')) fields.push('motion');
   const p = object(input, fields, 'recipe');
   if (p.schema !== SCHEMA && !extended) fail('Schema', 'is unsupported. Expected an identity recipe.');
   let detail: DetailOptions | undefined;
@@ -246,6 +251,8 @@ export function readFace(hash: string): Identity | undefined {
   if (!/^#face/i.test(hash)) return;
   if (!hash.startsWith('#face1=') || hash.length > 1800) fail('Face link', 'is invalid.');
   const data = JSON.parse(decodeURIComponent(hash.slice(7)));
-  const fields = data && Object.hasOwn(data, 'hair') ? [...IDENTITY_KEYS, 'hair'] : IDENTITY_KEYS;
+  const fields: string[] = [...IDENTITY_KEYS];
+  if (data && Object.hasOwn(data, 'hair')) fields.push('hair');
+  if (data && Object.hasOwn(data, 'motion')) fields.push('motion');
   return readIdentity(object(data, fields, 'face'), true);
 }
