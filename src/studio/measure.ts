@@ -1,3 +1,4 @@
+import { colors, type Appearance } from '../builder/appearance.ts';
 import { newId, resolve } from '../identity/recipe.ts';
 import { landmarks, MARKS, PROFILE_MARKS, measure, measureProfile, type Point, type Reference } from '../identity/reference.ts';
 import { preset } from '../identity/shots.ts';
@@ -24,8 +25,8 @@ const profileHints = [
   'Mark the top of the skull. Exclude hair or hats.',
 ];
 
-export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) => void,
-  initial?: {file:Blob;kind:'front'|'profile';label:string;sha256:string;targets?:Point[]}) {
+export function addReference(mesh: Mesh, age: number, accept: (ref: Reference, look?: Appearance) => void,
+  initial?: {file:Blob;kind:'front'|'profile';label:string;sha256:string;targets?:Point[];keepLook?:boolean}) {
   const { content, close, signal } = modal(initial?.label ?? 'Measure a reference', 'measurement');
   const file = el('input');
   file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp'; file.hidden = true;
@@ -79,19 +80,29 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
   const back = button('Undo point', () => { points.pop(); update(); });
   const clear = button('Clear', () => { points = []; update(); });
   const guide = button('Place sample marks', () => { points = targets.slice(); update(); });
+  const colorChoice=el('input'), colorLabel=el('label','Use portrait colors','row subtle');
+  colorChoice.type='checkbox';
+  colorChoice.id='use-colors';
+  colorChoice.style.width='auto';
+  colorChoice.checked=!!initial && initial.kind==='front' && !initial.keepLook;
+  colorLabel.title='Estimate face and hair colors from this picture. Lighting can bias the result.';
+  colorLabel.append(colorChoice);
+  colorLabel.hidden=kind.value==='profile';
   const apply = button('Use measurements', () => {
     try {
       if (!ageInput.value || !ageInput.validity.valid) throw Error('Enter the age shown, from 8 to 90.');
       const meta = { id: newId(), sha256: sha, age: ageInput.valueAsNumber, weight: 100 };
+      const look=kind.value==='front'&&colorChoice.checked?
+        colors(original.getContext('2d')!.getImageData(0,0,original.width,original.height),points[0],points[1]):undefined;
       accept(kind.value === 'profile' ? { ...meta, kind: 'profile', ratios: measureProfile(points) }
-        : { ...meta, ratios: measure(points) });
+        : { ...meta, ratios: measure(points) },look);
       close();
     } catch (e) { error.textContent = errorText(e); }
   }, 'primary wide');
   const row = el('div', undefined, 'row');
   row.append(back, clear);
   tools.append(count, progress, next, hint, help,
-    row, guide, ageLabel, apply);
+    row, guide, ageLabel, colorLabel, apply);
   body.append(canvas, tools);
   content.append(file, intro, body, error);
   signal.addEventListener('abort', () => {
@@ -146,10 +157,11 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
         targets = marks.map((_, i) => [projected[3 * i] + .5, projected[3 * i + 1] + .5]);
         ageInput.value = String(view.age);
         blob = await imageBlob(image);
-      } else targets = initial?.targets ?? [];
+      } else targets = initial?.targets?.length===marks.length ? initial.targets : [];
       const result = await source(blob, original, signal);
       if (!result || signal.aborted) return;
       if (initial && result!==initial.sha256) throw Error('The reference changed. Choose the picture again.');
+      colorLabel.hidden=kind.value==='profile';
       sha = result;
       intro.hidden = true;
       body.hidden = false;

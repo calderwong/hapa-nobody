@@ -57,11 +57,11 @@ export function builderPanel(mesh:Mesh,current:()=>Recipe,replace:(r:Recipe)=>vo
       }
       const prior=r.references.find(ref=>ref.sha256===p.sha256);
       if (!prior&&r.references.length>=MAX_REFERENCES) throw Error('Remove a reference before measuring another view.');
-      addReference(mesh,prior?.age??r.view.age,ref=>{
-        replace(applyMeasurement(current(),ref));
+      addReference(mesh,prior?.age??r.view.age,(ref,look)=>{
+        replace(Object.assign(applyMeasurement(current(),ref),look));
         notice(p.role==='front'&&r.builder?.pictures.some(v=>v.role==='profile')?
           'Front fitted. Choose Side under References for the profile.':'Saved the measurements on this study.');
-      },{file:blob,label:title+' · '+picture.name,kind:p.role,sha256:p.sha256,targets:lib.example?.(picture)});
+      },{file:blob,label:title+' · '+picture.name,kind:p.role,sha256:p.sha256,targets:lib.example?.(picture),keepLook:!!prior||r.hair!=='natural'||!!r.pigment||!!r.flush});
     } catch(e) { if (!task.aborted) notice(errorText(e),true); }
   }
   function sync(r:Recipe) {

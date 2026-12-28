@@ -124,9 +124,10 @@ function start(mesh: Mesh, rig: Rig) {
   };
   select('size').onchange = () => change(r => r.sheet.size = Number(select('size').value));
   input('labels').onchange = () => change(r => r.sheet.labels = input('labels').checked);
-  btn('add').onclick = () => addReference(mesh, current().view.age, ref => {
+  btn('add').onclick = () => addReference(mesh, current().view.age, (ref,look) => {
     const next = structuredClone(current());
     next.references.push(ref);
+    if (look) Object.assign(upgrade(next),look);
     replace(validate(next));
   });
   function sheet(group: Lineup) {

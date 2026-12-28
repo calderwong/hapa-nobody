@@ -60,11 +60,38 @@ Left and right refer to the image on your screen. Drag a mark to correct it. **A
 
 1. In **References → From Avatar Builder**, drop the Builder data folder, or use **Choose data folder** in desktop Chrome. It contains `avatar-store.json` and the `media` directory. Selecting the Builder root also works. The picker reads the index once per connection. It opens pictures for the current page and the selected study. No server, write access or media scan is needed. **Try sample cast** uses the Studio mesh to create three example Avatars locally.
 2. Search by name or ID. Open a card to see all its candidate pictures. Pick **Front**, optionally **Side** and **Detail**, then **Start study**. Choose your own upright neutral front and true profile. The labels only suggest a viewing order. The app does not decide who is in a picture.
-3. Mark points, set the age in the picture and choose **Use measurements**. With the sample cast, **Place sample marks** projects the actual mesh anchors. Select the **Side** thumbnail to fit its five points. A check mark indicates that a view has measurements. Selecting that picture again lets you measure it again with the same measurement ID and weight. The detail thumbnail enlarges a visual reference. Use **Look** to match colors and hair.
+3. Mark points, set the age in the picture and choose **Use measurements**. With the sample cast, **Place sample marks** projects the actual mesh anchors. Select the **Side** thumbnail to fit its five points. A check mark indicates that a view has measurements. Selecting that picture again lets you measure it again with the same measurement ID and weight. The detail thumbnail enlarges a visual reference. **Use portrait colors** samples the unmarked front for initial face and hair colors. It starts off when remeasuring a fit. Use **Look** to correct for lighting and hair.
 4. **Save recipe** stores the chosen Avatar's name, its ID, picture IDs, roles, SHA-256 fingerprints, any measured ratios and your settings. No paths or images are stored. **Open recipe** can replay the fit without the originals. Choose **Reconnect pictures** with the same folder to check the source files. Missing or changed pictures are flagged. **Update study** with a different selection removes the old picture's fit. A new Avatar starts a new identity with the current camera, age, motion and sheet. Use Undo for the previous study.
 5. **Builder sources** shows the original IDs and digests. **Disconnect** releases the folder and pinned previews. **Unlink IDs** keeps the measurements, digests and name. Treat all such recipes, lineups and their exports as sensitive. A detailed simulation link carries the resolved controls alone.
 
 Only the v1 Builder store and directly linked PNG, JPEG and WebP files under `/media/` are read. The store limit is 768 MiB, with up to 5,000 Avatars, 150,000 asset entries, 12,000 pictures per card and 16 million retained picture metadata characters. The picker shows eight items at a time and reports unsupported records separately. A candidate can still be missing, too large or unreadable on disk. Reconnect to refresh the index after making changes in Builder.
+
+## Run a Builder batch
+
+Run these in the repository with Node 24.2+ on macOS. Fitting uses the installed Apple command line tools, ImageIO and Vision. It needs no service, additional package, image upload or Builder changes. To try the entire process on three generated front portraits without touching Builder, run the first command. The second command checks that same run again.
+
+```sh
+node tools/builder.mjs --example --out ../sample-studies
+node tools/builder.mjs --example --resume ../sample-studies
+```
+
+Open `index.html` in the result folder. To animate the fits, use **Open recipe** in Studio with `study-001.nobody.json` or `comparison-001.nobody.json`. Each comparison has two to five people. Example pictures are rendered in memory. Their source IDs refer to the synthetic run alone. Use `--example` to regenerate them. **Reconnect pictures** is for saved Builder sources.
+
+For a real local study, use only images you have permission to use. The default data directory is `~/Desktop/hapa-avatar-builder/data`. Use `--data DIR` for another Builder root or data folder and repeat it on resume. Use a fresh folder under an existing parent outside both checkouts.
+
+```sh
+npm run builder -- --list
+npm run builder -- --ids ID1,ID2 --age 38 --attempts 3 --out ../my-studies
+npm run builder -- --resume ../my-studies
+npm run builder -- --input ../my-studies/comparison-001.nobody.json --out ../checked-studies
+npm run builder -- --all --check
+```
+
+- **Choose the scope.** `--list` displays names and IDs locally. Replace ID1 and ID2 with actual IDs or repeat `--id` for IDs containing commas. `--all` selects every valid Avatar ID. Use `--check` in place of `--out DIR` to count the planned selection without reading image bytes. The command refuses more than 128 subjects instead of truncating. The report includes invalid IDs, unselected Avatars, missing IDs, unsupported assets and every attempted candidate.
+- **Prefer a hand fit.** `--input` accepts a Studio recipe or lineup with Builder links. The batch verifies all linked bytes. It preserves saved proportions, corrections, hair, camera, motion, weights and record IDs. A linked front without marks gets an automatic fit. A linked profile needs manual measurements to affect depth. A detail is a visual guide. A missing or changed pin calls for review. The batch never silently substitutes another front for a pinned one.
+- **Automatic fitting.** The default age is 38. Set `--age` from 8 to 90 for new fits. The batch tries up to three pictures per person, adjustable with `--attempts 1` through `6`. It prefers motion source and front portrait labels. A usable front needs one sufficiently large, upright face. The detector estimates cheek, jaw, nose and lip widths and chin height in pupil-spacing units. The small corrections for contour placement in `tools/builder/front.mjs` were calibrated on synthetic renders. Use `--raw` to omit them. New studies also sample forehead, cheek and crown patches for initial pigment, flush and a hair palette. These estimates are sensitive to lighting, makeup, cropping and headwear. Use `--geometry-only` to leave colors unchanged. With `--input` the saved appearance always wins. No age, identity or hairstyle is inferred. The solver can hit shape limits. Check the output against the actual reference. A small ratio error can still mean a poor likeness.
+- **Recovery.** The command reads one candidate at a time. It compiles one temporary helper per run and bounds each observation to 20 seconds. If interrupted, use `--resume`. It checks selected metadata, the source fingerprints for finished fits and saved output bytes, then continues pending records. It will refuse conflicting output. Reviewed failures are retained. Use a fresh directory to retry with new pictures or settings. `report.json` contains status and provenance, `run.json` the fixed selection and IDs. A run with review cases still produces a sheet.
+- **Storage.** Each directory has a 72 MiB file budget, including receipts, previews, report and lineups. There is no database or full-size copy. The output contains a small source thumbnail per unique selected front digest, plus the generated face at 200 × 250. Keep these local. Each generated recipe can feed the normal `npm run references` command with a saved take or reaction.
 
 ## Grow, trim and restyle hair
 

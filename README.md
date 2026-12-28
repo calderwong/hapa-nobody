@@ -9,6 +9,8 @@
 > at 8, 24, 58 and 90. His research credits include Paul Ekman and Wallace Friesen’s
 > Facial Action Coding System. [Read the complete credits offline](NOTICE.md#credits).
 
+**[Handover and measured checks for the four quests](HANDOVER.md)** · [Batch studies from Avatar Builder](docs/reference-studio.md#run-a-builder-batch)
+
 **Start with [Reference Studio](docs/reference-studio.md).** Create a face with a seed,
 17 shape controls, optional front or side references and adjustable grooming. Watch it breathe, look around
 and react. **Motion → Side by side** puts several faces under the same performance.
@@ -58,6 +60,9 @@ npm run references -- --preset Rowan --out exports/rowan
   **Open simulation**. Export a set of angles or light directions in one load.
   Reopen the detailed ZIP’s `manifest.json` or `identity.nobody.json` in Studio.
   The original viewer is still at the server root.
+- **Builder batch** pairs each selected portrait with an editable face, with a local HTML
+  comparison and restartable results. Try `node tools/builder.mjs --example --out ../sample-studies`
+  on macOS with Apple command line tools. This example never opens your library.
 - **Command line** runs the same preview renderer and also writes a neutral OBJ. For example,
   `npm run references -- --input exports/rowan/identity.nobody.json --layout matrix --out exports/matrix`.
   Use `npm run references -- --help` for flags and `--check` to inspect a plan without loading geometry.

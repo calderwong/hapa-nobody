@@ -1,4 +1,5 @@
 import { original, upgrade, validate, type Recipe, MAX_BYTES } from '../identity/recipe.ts';
+import { UNCUT } from '../identity/traits.ts';
 import type { Reference } from '../identity/reference.ts';
 import type { Avatar } from './catalog.ts';
 import { findPicture, readPicks, type Picks } from './picks.ts';
@@ -9,6 +10,7 @@ export function study(card:Avatar,source:Picks,previous?:Recipe) {
   const same=previous?.builder?.avatarId===card.id;
   const recipe=same?structuredClone(previous):upgrade(original());
   if (!same) {
+    recipe.groom={...UNCUT};
     recipe.name=card.name.slice(0,48).trim()||'New study';
     if (previous) {
       recipe.view={...previous.view,yaw:0,pitch:0};
