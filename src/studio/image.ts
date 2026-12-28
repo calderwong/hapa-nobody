@@ -40,7 +40,7 @@ export function dimensions(input: ArrayBuffer) {
   throw Error('Choose a PNG, JPEG or WebP image.');
 }
 
-export async function source(blob: Blob, canvas: HTMLCanvasElement, signal: AbortSignal) {
+export async function source(blob: Blob, canvas: HTMLCanvasElement, signal: AbortSignal, maxEdge = MAX_EDGE) {
   if (blob.size > MAX_BYTES) throw Error('Choose an image up to 8 MiB.');
   const bytes = await blob.arrayBuffer();
   dimensions(bytes);
@@ -50,7 +50,7 @@ export async function source(blob: Blob, canvas: HTMLCanvasElement, signal: Abor
   try {
     if (signal.aborted) return;
     const { width, height } = check(bitmap.width, bitmap.height);
-    const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
+    const scale = Math.min(1, maxEdge / Math.max(width, height));
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
     canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);

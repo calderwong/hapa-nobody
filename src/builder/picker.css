@@ -1,0 +1,36 @@
+#builder{margin-top:8px;color:var(--gold)}
+#builder-sources{margin-top:12px;overflow-wrap:anywhere;font-size:12px}
+#builder-sources details{padding-top:8px;color:var(--muted)}
+#builder-sources p.mono{user-select:text;margin:10px 0}
+.builder-pins{display:flex;gap:5px}
+.builder-pins button{flex:1;flex-direction:column;min-width:0;white-space:normal;font-size:12px;overflow:hidden;padding:5px}
+.builder-pins canvas{width:100%;aspect-ratio:4/5;object-fit:contain}
+dialog.builder{width:min(94vw,980px)}
+.builder-intro{margin-top:18px}
+.builder-drop{border:1px dashed var(--dim);border-radius:10px;display:grid;gap:18px;padding:clamp(16px,5vw,50px);background:var(--input)}
+.builder-drop.over{border-color:var(--gold)}
+.builder-bar,.builder-selected,.builder-drop .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.builder-bar{margin-top:15px;justify-content:space-between}
+.builder-bar input{flex:1;min-width:145px}
+.builder-selected{margin-top:12px}
+.builder-selected button{flex:1;overflow:hidden;display:block;text-overflow:ellipsis;text-align:center;min-width:120px}
+.builder-selected button:disabled{opacity:.72}
+.builder-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.builder-item{display:flex;flex-direction:column;gap:6px;min-width:0}
+button.builder-photo{display:grid;grid-template-columns:minmax(0,1fr);width:100%;height:100%;gap:4px;padding:8px;align-content:start}
+button.builder-photo:disabled{opacity:.8}
+.builder-photo canvas{width:100%;height:clamp(100px,18vh,195px);object-fit:contain;background:var(--input);border-radius:5px}
+.builder-photo strong,.builder-photo span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.builder-choices{display:flex;gap:3px}
+.builder-choices button{flex:1;padding:4px 3px;font-size:12px;min-width:0}
+.builder-choices button[aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:var(--input)}
+.builder-detail canvas{display:block;max-height:64dvh;max-width:100%;margin:auto}
+.builder-detail p,.builder p{overflow-wrap:anywhere}
+.builder-detail p.mono{margin-top:10px;color:var(--muted)}
+@media(max-width:760px){
+  .builder-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .builder-choices button{font-size:11px;min-height:38px}
+  .builder-selected button{min-width:42%}
+  .builder-photo canvas{height:135px}
+  .builder-bar input{min-width:95px;width:100%}
+}

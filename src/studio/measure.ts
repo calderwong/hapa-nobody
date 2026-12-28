@@ -24,8 +24,9 @@ const profileHints = [
   'Mark the top of the skull. Exclude hair or hats.',
 ];
 
-export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) => void) {
-  const { content, close, signal } = modal('Measure a reference', 'measurement');
+export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) => void,
+  initial?: {file:Blob;kind:'front'|'profile';label:string;sha256:string;targets?:Point[]}) {
+  const { content, close, signal } = modal(initial?.label ?? 'Measure a reference', 'measurement');
   const file = el('input');
   file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp'; file.hidden = true;
   const kind = el('select');
@@ -62,6 +63,11 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
       : 'Keep both eyes and the full jaw in view. This guides the widths of the face, jaw, nose and mouth plus chin length.';
     help.textContent = (side ? 'Either facing direction works. ' : 'Left and right are as you see the image. ') + 'Drag a placed mark to correct it.';
   };
+  if (initial) {
+    kind.value=initial.kind;
+    intro.hidden=true;
+    tools.append(el('p','From Avatar Builder · Use measurements to save proportions. Source IDs and fingerprints stay with the recipe.', 'subtle'));
+  }
   kind.onchange = updateKind;
   updateKind();
   const ageInput = el('input'), ageLabel = el('label', 'Age in image', 'row field');
@@ -140,9 +146,10 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
         targets = marks.map((_, i) => [projected[3 * i] + .5, projected[3 * i + 1] + .5]);
         ageInput.value = String(view.age);
         blob = await imageBlob(image);
-      } else targets = [];
+      } else targets = initial?.targets ?? [];
       const result = await source(blob, original, signal);
       if (!result || signal.aborted) return;
+      if (initial && result!==initial.sha256) throw Error('The reference changed. Choose the picture again.');
       sha = result;
       intro.hidden = true;
       body.hidden = false;
@@ -154,6 +161,7 @@ export function addReference(mesh: Mesh, age: number, accept: (ref: Reference) =
       upload.disabled = practice.disabled = kind.disabled = false;
     }
   }
+  if (initial) void load(initial.file);
   file.onchange = () => { const f = file.files?.[0]; file.value = ''; if (f) void load(f); };
   const position = (e: PointerEvent): Point => {
     const rect = canvas.getBoundingClientRect();

@@ -15,6 +15,8 @@ import { TAKE, parseTake } from '../motion/take.ts';
 import { studyCast } from '../motion/study.ts';
 import { compareMotion } from './compare-motion.ts';
 import './motion.css';
+import { builderPanel } from '../builder/panel.ts';
+import '../builder/picker.css';
 import { growthPanel } from './growth-panel.ts';
 import { dials } from './panels.ts';
 import { addReference } from './measure.ts';
@@ -27,6 +29,7 @@ function start(mesh: Mesh, rig: Rig) {
   const state = new History(preset('Rowan'));
   const current = () => state.value;
   const syncDials = dials(change);
+  const syncBuilder = builderPanel(mesh,current,replace);
   const syncGrowth = growthPanel(change,l=>compare(l));
   const syncMotion = motionPanel(change,()=>syncPreview.react());
   const syncPreview = preview(mesh, rig,
@@ -44,6 +47,7 @@ function start(mesh: Mesh, rig: Rig) {
     syncDials(r, drag);
     syncMotion(r);
     syncGrowth(r);
+    syncBuilder(r);
     syncPreview(r, drag);
     btn('undo').disabled = !state.canUndo; btn('redo').disabled = !state.canRedo;
   }
@@ -218,7 +222,8 @@ function start(mesh: Mesh, rig: Rig) {
     note.textContent = 'Standalone Studio · use the paired offline kit to open the full WebGPU simulation.';
     panel.append(note);
   }
-  if (__STUDIO_ONLY__ || location.hash === '#study' || location.hash === '#reactions') btn('study-cast').click();
+  if (location.hash === '#builder') btn('builder').click();
+  else if (__STUDIO_ONLY__ || location.hash === '#study' || location.hash === '#reactions') btn('study-cast').click();
 }
 
 async function main() {

@@ -43,6 +43,9 @@ npm run references -- --preset Rowan --out exports/rowan
 - **studio.html** runs offline without WebGPU or network requests. For the editor alone use
   `npm run build:studio`. For an isolated interactive comparison without a viewer link,
   use `npm run build:standalone` and open `dist/standalone/studio.html`. Choose **Add reference → Try a sample** to walk through a fit.
+- [**From Avatar Builder**](docs/reference-studio.md#choose-an-avatar-in-builder) opens a local Builder folder.
+  Choose a person by portrait, mark a front and side view and keep a detail for comparison.
+  Try it offline with **Try sample cast**. The example pictures come from the procedural mesh.
 - [**Motion**](docs/reference-studio.md#motion-and-replay) controls idle timing, expressiveness,
   movement, blinking, breathing, attention and warmth. The animation seed can follow
   the identity or be held constant across faces. Replay and export work offline.
@@ -63,7 +66,7 @@ Run `npm run typecheck` and `npm test` for the source checks. See the
 [guide](docs/reference-studio.md) for batch examples, recovery and browser checks.
 
 Use images you are permitted to use. No face recognition, outside provider or automatic
-portrait reconstruction is involved. The editor keeps source pixels in memory while marking.
+portrait reconstruction is involved. The editor reads selected pictures locally. Builder previews stay in memory during a connection.
 Treat recipes and packs as sensitive when they contain image fingerprints and proportions.
 Place local work under `references/`, `exports/` or `private/` and keep it out of source control.
 

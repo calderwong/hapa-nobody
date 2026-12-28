@@ -1,3 +1,4 @@
+import { readPicks, type Picks } from '../builder/picks.ts';
 import { traitsFrom, traitKeys, readGroom, type Groom, type Traits } from './traits.ts';
 import { readMotion, type Motion } from './motion.ts';
 import { AXES, shapeFrom, type Shape } from './shape.ts';
@@ -43,6 +44,7 @@ export interface Recipe extends Identity {
   name: string;
   variation: number;
   references: Reference[];
+  builder?: Picks;
   influence: number;
   view: View;
   sheet: {
@@ -177,7 +179,7 @@ export function validate(input: unknown): Recipe {
   const extended = !!input && typeof input === 'object' && 'schema' in input && input.schema === EDIT_SCHEMA;
   const fields = [...IDENTITY_KEYS, 'schema', 'id', 'name', 'variation', 'references', 'influence', 'view', 'sheet'];
   if (extended) fields.push('detail', 'hair');
-  if (extended) for (const field of ['motion','traits','groom'])
+  if (extended) for (const field of ['motion','traits','groom','builder'])
     if (Object.hasOwn(input as object, field)) fields.push(field);
   const p = object(input, fields, 'recipe');
   if (p.schema !== SCHEMA && !extended) fail('Schema', 'is unsupported. Expected an identity recipe.');
@@ -191,11 +193,16 @@ export function validate(input: unknown): Recipe {
     fail('Name', 'must contain 1–48 printable characters.');
   if (!Array.isArray(p.references) || p.references.length > MAX_REFERENCES) fail('References', 'can contain at most four views.');
   const references = p.references.map(readReference);
+  const builder = Object.hasOwn(p,'builder') ? readPicks(p.builder) : undefined;
+  if (builder) for (const ref of references) {
+    const pic = builder.pictures.find(v => v.sha256===ref.sha256);
+    if (pic && pic.role!==(ref.kind??'front')) fail('Reference', 'does not match its Builder orientation.');
+  }
   const id = uuid(p.id, 'id');
   if (new Set([id, ...references.map(r => r.id)]).size !== 1 + references.length) fail('IDs', 'must be unique.');
   return {
     schema: extended ? EDIT_SCHEMA : SCHEMA, id, name: p.name, ...readIdentity(p, extended), ...(detail ? { detail } : {}),
-    references, variation: number(p.variation, 'variation', 0, 100), influence: number(p.influence, 'influence', 0, 100),
+    references, ...(builder ? {builder} : {}), variation: number(p.variation, 'variation', 0, 100), influence: number(p.influence, 'influence', 0, 100),
     ...readSetup(p),
   };
 }
@@ -243,7 +250,7 @@ export function parseRecipe(text: string): Recipe {
       (saved.schema === DETAIL_SCHEMA || (saved.schema === POSE_SCHEMA && 'replay' in saved))) {
     if (!('replay' in saved && 'renderer' in saved)) fail('Detailed manifest', 'is incomplete.');
     const r = validate(saved.replay);
-    if (saved.renderer !== 'WebGPU' || r.schema !== EDIT_SCHEMA || r.references.length || r.variation ||
+    if (saved.renderer !== 'WebGPU' || r.schema !== EDIT_SCHEMA || r.references.length || r.builder || r.variation ||
         r.view.finish !== 'portrait' || !['turn', 'lights'].includes(r.sheet.layout))
       fail('Detailed manifest', 'requires a resolved reference-free capture.');
     return r;
