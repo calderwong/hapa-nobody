@@ -2,3 +2,4 @@
 declare module '*?kod' { const kod: string; export default kod; }
 /** Yayın anahtarı (vite.config.ts): aletler kendiliğinden gelir. */
 declare const __ALET__: boolean;
+declare const __STUDIO_ONLY__: boolean;

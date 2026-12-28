@@ -8,7 +8,8 @@ import { surface } from './surface.ts';
 import { button, el, errorText, modal, show, download, jsonBlob } from './ui.ts';
 import { actionMenu } from './motion-panel.ts';
 import { animatedPng, videoWriter, type Writer } from './film.ts';
-import { goToPoses } from './pose-dialog.ts';
+import { transferControl } from './transfer.ts';
+import { frameMarks, goToPoses } from './pose-dialog.ts';
 import { filename } from './pack.ts';
 
 export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
@@ -62,12 +63,15 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
   const encode = button('Export clip', exportClip, 'primary');
   encode.id = 'encode';
   const buttons = el('div',undefined,'live-options');
-  const poses = button('Pose sheet',() => goToPoses(content,mesh,rig,r,take));
+  const marks = frameMarks(1,() => { stop(); return frame; });
+  const poses = button('Pose sheet',() => goToPoses(content,mesh,rig,r,take,undefined,marks.selected()));
   poses.id = 'take-poses';
   buttons.append(save, choose, file, poses, reset);
   const lead = el('div');
-  lead.append(canvas,playback);
+  lead.append(canvas,playback,marks.element);
   panel.append(details,buttons,info,encode,progress,error);
+  const transfer = __STUDIO_ONLY__ ? undefined : transferControl(r);
+  if (transfer) panel.append(transfer.body);
   grid.append(lead,panel);
   content.append(grid);
   function stop() {
@@ -84,11 +88,13 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
   function display(index: number) {
     frame = index;
     bar.value = String(index);
-    clock.value = (index / FPS).toFixed(2) + ' s';
+    clock.value = '#' + index + ' · ' + (index / FPS).toFixed(2) + ' s';
     show(canvas, render(model.update(actor.sample(index)), r.view, 320));
   }
   function redraw() {
     stop();
+    marks.reset();
+    transfer?.set(take);
     duration.value = String(take.seconds); first.value = take.first ?? ''; second.value = take.second ?? '';
     when.textContent = 'At ' + (take.seconds/2+.5).toFixed(1) + ' s';
     details.textContent = r.name + ' · age ' + take.age + ' · motion seed ' + take.motion.seed + (take.motion.offset ? ' · idle start ' + take.motion.offset + ' s' : '') + ' · ' + FPS + ' fps';
@@ -124,6 +130,8 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
   async function exportClip() {
     if (busy) { cancel = true; return; }
     busy = true; cancel = false; stop();
+    marks.element.hidden = true;
+    if (transfer) transfer.body.hidden = true;
     for (const c of controls) c.disabled = true;
     encode.textContent = 'Cancel export';
     error.textContent = '';
@@ -154,6 +162,8 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
       writer?.close(); busy = false;
       if (!signal.aborted) {
         for (const c of controls) c.disabled = false;
+        marks.element.hidden = false;
+        if (transfer) transfer.body.hidden = false;
         encode.textContent = 'Export clip';
         progress.hidden = true;
         if (cancel) info.textContent = 'Export cancelled.';

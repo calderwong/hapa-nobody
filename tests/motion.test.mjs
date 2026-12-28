@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { portableCredits } from '../src/credit-text.ts';
 import { ADAM } from '../src/sozlesme/kisi.ts';
 import { Canli } from '../src/huy/canli.ts';
 import { IS_AD } from '../src/huy/mizac.ts';
@@ -8,7 +9,10 @@ import { Huylu } from '../src/sayfa/hal.ts';
 import { icYas } from '../src/yas/yas.ts';
 import { ACTIONS, isCue } from '../src/motion/behavior.ts';
 import { Player } from '../src/motion/player.ts';
-import { posePlan, parseMoments, keyMoments } from '../src/motion/poses.ts';
+import { performancePath, readPerformanceLink } from '../src/motion/launch.ts';
+import { studyCast, studyTake } from '../src/motion/study.ts';
+import { poseManifest } from '../src/studio/pose-print.ts';
+import { detailedPoses, posePlan, parseMoments, keyMoments } from '../src/motion/poses.ts';
 import { lineup } from '../src/identity/lineup.ts';
 import { TakePlayer, parseTake, takeFor, FPS } from '../src/motion/take.ts';
 import { NATURAL, STYLES, dialKeys } from '../src/identity/motion.ts';
@@ -118,6 +122,60 @@ test('pose sheets reserve cue responses and compare the same frame at the same a
   for (const bad of ['','-1','95,96','7,7','1,2,3,4,5,6','2e1','1.5']) assert.throws(()=>parseMoments(bad,t,2));
 });
 
+test('detailed poses carry a resolved face, distinct live settings, matched age and ordered timestamps', () => {
+  const r = customized(), face = resolve(r);
+  const config = { setup:shotSetup(r), samples:12 };
+  config.setup.sheet.layout = 'turn';
+  config.setup.sheet.size = 1024;
+  config.setup.view.finish = 'portrait';
+  const original = structuredClone(config);
+  const t = { ...takeFor(preset('Rowan')), age:47, seconds:4, first:'kikir', second:'tekKas' };
+  const { layout, setup, replay } = detailedPoses(face,config,true,t,'90,0,7,13,24,37,55,83');
+  assert.equal(layout.scale,1024);
+  assert.equal(setup.view.age,47);
+  assert.deepEqual(config,original);
+  assert.deepEqual(replay.motion,face.motion);
+  assert.deepEqual(layout.shots.map(s=>s.frame),[90,0,7,13,24,37,55,83]);
+  assert(layout.shots.every(s=>s.view.age===47 && s.person.motion.seed===t.motion.seed));
+  const report = { ...poseManifest(replay,layout), replay, renderer:'WebGPU' };
+  assert.deepEqual(parseRecipe(JSON.stringify(report)),replay);
+  assert.throws(()=>parseRecipe(JSON.stringify({...report,renderer:'studio-motion-v1'})));
+  assert.throws(()=>detailedPoses(face,config,true,t,'96'));
+  assert.throws(()=>detailedPoses(face,config,true,t,'  '.repeat(100)+'0'));
+  assert.deepEqual(detailedPoses(face,config,true,t).layout.moments,keyMoments(face,t));
+});
+
+test('a chosen study member and its take travel as bounded settings without names or record IDs', () => {
+  const cast = studyCast();
+  assert.deepEqual(cast.members.map(x=>x.name),['Original','Ari','Mika','Jules']);
+  const idle = studyTake(false), directed = studyTake(true);
+  assert.equal(idle.seconds,12);
+  assert.equal(idle.first,null);
+  assert.equal(directed.second,'tekKas');
+  const subject = cast.members[2];
+  subject.name = 'PrivateLabel';
+  subject.view.age = 65;
+  subject.motion.offset = 11;
+  const url = new URL(performancePath(subject,false,12,{ take:directed, frames:'90, 22, 0' }), 'https://example.test');
+  assert.equal(url.searchParams.get('yas'),'38');
+  assert(!decodeURIComponent(url.href).includes(subject.name));
+  assert(!decodeURIComponent(url.href).includes(subject.id));
+  assert(!decodeURIComponent(url.search).includes('kikir'));
+  const {face,performance} = readPerformanceLink(url.hash);
+  assert.deepEqual(face,resolve(subject));
+  assert.deepEqual(performance,{take:directed,frames:'90,22,0'});
+  assert.equal(subject.view.age,65);
+  const old = new URL(detailedPath(subject,true,4),'https://example.test').hash;
+  assert.deepEqual(readPerformanceLink(old),{face:resolve(subject)});
+  assert.deepEqual(readPerformanceLink(''),{face:undefined});
+  for (const invalid of [old+'&frames=5',url.hash+'&x=9',url.hash+'0,0',old+'&take1=oops',
+      url.hash.replace('90,22,0','96'),old+'&take1='+'a'.repeat(4801)])
+    assert.throws(()=>readPerformanceLink(invalid));
+  const another = studyCast();
+  assert.notEqual(cast.members[1].id,another.members[1].id);
+  assert.deepEqual(resolve(cast.members[1]),resolve(another.members[1]));
+});
+
 test('age interpolation, dial changes and repeated tuning are local to one actor', () => {
   const c = new Player(resolve(customized()),58), source = new Player(resolve(original()),58);
   const pick = actor => {
@@ -186,6 +244,12 @@ test('the offline credits carry the complete source list, including measurement 
   const section = s => s.split('\n## Credits\n')[1].split('\n## License')[0].trim();
   const readme = text('README.md'), notice = text('NOTICE.md');
   assert.equal(section(notice), section(readme));
+  const credits = portableCredits(notice,text('LICENSE'),text('THIRD_PARTY_NOTICES.md'));
+  assert(credits.includes(text('LICENSE').trim()));
+  assert(credits.includes(text('THIRD_PARTY_NOTICES.md').trim()));
+  assert.equal(credits.split('\n## Credits\n')[1].split('\n## MIT license')[0].trim(),
+    section(readme).replaceAll('](THIRD_PARTY_NOTICES.md)','](#third-party-notices)'));
+  for (const [,href] of credits.matchAll(/\]\(([^)]+)\)/g)) assert(/^(#|https?:\/\/)/.test(href));
   assert.match(notice,/Gemini portraits/);
   for (const url of ['https://github.com/EddizEge)', 'https://github.com/EddizEge/nobody)',
     'https://lab.edizegemercan.com/play/nobody/', 'https://lab.edizegemercan.com/posts/nobody/#film'])

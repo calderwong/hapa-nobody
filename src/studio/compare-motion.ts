@@ -1,6 +1,7 @@
 import { upgrade, original, resolve, parseRecipe, MAX_BYTES, type Recipe } from '../identity/recipe.ts';
 import { NATURAL, motionSeed } from '../identity/motion.ts';
 import { PRESETS, preset } from '../identity/shots.ts';
+import { studyTake } from '../motion/study.ts';
 import { Player } from '../motion/player.ts';
 import { isCue } from '../motion/behavior.ts';
 import type { Mesh } from './model.ts';
@@ -12,7 +13,7 @@ import { actionMenu } from './motion-panel.ts';
 import { lineup, LINEUP_FILE, type Lineup } from '../identity/lineup.ts';
 
 import { castPanel } from './cast-panel.ts';
-import { goToPoses } from './pose-dialog.ts';
+import { frameMarks, goToPoses } from './pose-dialog.ts';
 import { FPS, parseTake, takeFor, TakePlayer, type Take } from '../motion/take.ts';
 
 type Member = { source: Recipe; r: Recipe; canvas: HTMLCanvasElement; actor: Player; live: LiveSurface };
@@ -21,10 +22,11 @@ export interface CompareOptions {
   sheet?: (cast: Lineup) => void;
   generate?: boolean;
   saved?: Lineup;
+  study?: boolean;
 }
 
 export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: CompareOptions = {}) {
-  const { content, signal, close } = modal(options.generate ? 'Generate a cast' : 'Motion comparison', 'compare-motion');
+  const { content, signal, close } = modal(options.study ? 'Four faces in motion' : options.generate ? 'Generate a cast' : 'Motion comparison', 'compare-motion');
   const grid = el('div', undefined, 'live-grid');
   const row = el('div', undefined, 'live-options');
   const control = el('div', undefined, 'live-options');
@@ -32,13 +34,16 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   mode.setAttribute('aria-label','Playback mode');
   mode.add(new Option('Same performance','sync'));
   mode.add(new Option('Individual performances','own'));
+  mode.add(new Option('Natural idle · 12 s','idle'));
+  mode.add(new Option('Laugh & brow raise · 4 s','acting'));
   people.setAttribute('aria-label','People to compare');
   people.add(new Option('Original + current','pair'));
   people.add(new Option('Original + studio faces','presets'));
   people.add(new Option('Generate a cast','cast'));
-  if (options.saved) people.add(new Option('Saved lineup','saved'));
+  if (options.saved) people.add(new Option(options.study ? 'Film cast' : 'Saved lineup','saved'));
   people.value = options.saved ? 'saved' : options.generate ? 'cast' : 'pair';
   if (options.generate || options.saved?.ownAges) mode.value = 'own';
+  if (options.study) mode.value = 'idle';
   action.setAttribute('aria-label','Action for comparison');
   actionMenu(action);
   const info = el('p','','subtle'), error = el('p','','error'), clock = el('span','','mono');
@@ -51,6 +56,10 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   const add = button('Add recipes', () => file.click());
   const load = button('Load take', () => takeFile.click());
   const base = original();
+  // The first (original) face supplies the sheet camera. Match the live
+  // take's framing when the editor is using a custom shot or sheet size.
+  base.view = { ...lead.view, age:base.view.age };
+  base.sheet = structuredClone(lead.sheet);
   const primary = JSON.stringify(resolve(lead)) === JSON.stringify(resolve(base)) ? preset('Rowan') : lead;
   const defaults = [base,primary];
   const candidates = PRESETS.filter(name => name !== 'Original').map(preset)
@@ -59,9 +68,9 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   let members: Member[] = [], extra: Recipe[] = [];
   let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let request = 0, then = 0, dirty = false, leadIndex = 1;
-  let take: Take | undefined, performance: TakePlayer | undefined, time = 0;
+  let loaded: Take | undefined, take: Take | undefined, performance: TakePlayer | undefined, time = 0;
   const play = button('', () => {
-    if (!playing && take && performance && time >= take.seconds) time = 0;
+    if (!playing && take && performance && time >= take.seconds - 1/FPS) time = 0;
     playing = !playing; refresh();
   });
   play.id = 'pair-play';
@@ -94,13 +103,26 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   }));
   const poses = button('Pose sheet', () => {
     const faces = group();
-    const shot = mode.value === 'take' && take ? take : takeFor(members[leadIndex].r);
-    goToPoses(content,mesh,rig,faces.members[0],shot,faces);
+    const shot = take ?? takeFor(members[leadIndex].r);
+    goToPoses(content,mesh,rig,faces.members[0],shot,faces,marks.selected());
   });
   poses.id = 'comparison-poses';
   poses.title = 'Use the loaded take or a fresh idle from the leading face. The same take drives each row.';
-  control.append(play,reset,action,cue,poses,clock);
-  content.append(row,cast.element,grid,control,info,error);
+  const saveTake = button('Save take', () => {
+    if (take) download(jsonBlob(take),'performance.nobody-take.json');
+  });
+  const seek = el('input');
+  seek.type = 'range'; seek.min = '0'; seek.step = '1'; seek.id = 'compare-seek';
+  seek.setAttribute('aria-label','Comparison frame');
+  seek.oninput = () => {
+    playing = false; time = seek.valueAsNumber / FPS; refresh();
+  };
+  const marks = frameMarks(2,() => {
+    playing = false; refresh();
+    return seek.valueAsNumber;
+  });
+  control.append(play,reset,action,cue,marks.element,poses,saveTake,clock);
+  content.append(row,cast.element,grid,seek,control,info,error);
 
   function draw(now: number) {
     request = 0;
@@ -114,14 +136,18 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
         time = Math.min(take.seconds,time+dt);
         if (time >= take.seconds) { playing = false; play.textContent = 'Play'; }
       }
-      const recorded = performance && take ? performance.sample(Math.min(take.seconds*FPS-1,Math.floor(time*FPS))) : undefined;
+      const index = take ? Math.min(take.seconds*FPS-1,Math.floor(time*FPS+1e-7)) : 0;
+      const recorded = performance?.sample(index);
       for (const m of members) {
         if (!same && !recorded && playing) m.actor.advance(dt);
         const pose = recorded ?? (same ? shared.frame : m.actor.frame);
         const size = Math.max(156, Math.min(playing ? members.length > 2 ? 288 : 376 : 640, 4*Math.round(m.canvas.clientWidth*devicePixelRatio/4)));
         show(m.canvas, render(m.live.update(pose),m.r.view,size,members.length > 2 && playing));
       }
-      clock.textContent = (performance ? time : shared.seconds).toFixed(1) + ' s';
+      if (take) {
+        seek.value = String(index);
+        clock.textContent = 'Frame ' + index + ' · ' + (index/FPS).toFixed(2) + ' s';
+      } else clock.textContent = shared.seconds.toFixed(1) + ' s';
     }
     if (playing) request = requestAnimationFrame(draw);
   }
@@ -134,7 +160,10 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   function rebuild() {
     const same = mode.value === 'sync', generated = people.value === 'cast';
     const saved = people.value === 'saved' ? options.saved : undefined;
-    const clip = mode.value === 'take' ? take : undefined;
+    take = mode.value === 'take' ? loaded :
+      mode.value === 'idle' || mode.value === 'acting' ? studyTake(mode.value === 'acting') : undefined;
+    seek.hidden = saveTake.hidden = marks.element.hidden = !take;
+    if (take) seek.max = String(take.seconds * FPS-1);
     cast.element.hidden = !generated;
     const faces = generated ? cast.members() : saved ? saved.members :
       people.value === 'presets' ? [...defaults,...candidates] :
@@ -143,14 +172,15 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
     const driver = faces[leadIndex];
     const direction = resolve(driver);
     time = 0;
-    performance = clip ? new TakePlayer(direction,clip) : undefined;
-    action.disabled = cue.disabled = !!performance;
+    performance = take ? new TakePlayer(direction,take) : undefined;
+    action.disabled = cue.disabled = action.hidden = cue.hidden = !!performance;
     grid.replaceChildren();
     grid.style.setProperty('--members',String(faces.length));
     members = faces.map(source => {
       const r = structuredClone(source);
-      const age = clip?.age ?? (same ? lead.view.age : source.view.age);
-      r.view = { ...lead.view, age, yaw:0, pitch:0, zoom:105, finish:'portrait' };
+      const age = take?.age ?? (same ? lead.view.age : source.view.age);
+      r.view = take ? { ...lead.view, age, finish:'portrait' } :
+        { ...lead.view, age, yaw:0, pitch:0, zoom:105, finish:'portrait' };
       if (same) upgrade(r).motion = { ...(driver.motion ?? NATURAL), seed:motionSeed(driver.motion, driver.seed) };
       const face = resolve(r), canvas = el('canvas'), figure = el('figure');
       const label = r.name + ' · ' + age + 'y';
@@ -165,7 +195,8 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
       grid.append(figure);
       return {source,r,canvas,actor:new Player(face,age),live:new LiveSurface(mesh,rig,surface(mesh,face,age))};
     });
-    const motion = clip ? 'Saved take · ' + clip.seconds + ' s · seed ' + clip.motion.seed + '. The preview uses the take’s age and cues.' :
+    const motion = take ? 'Same take · ' + take.seconds + ' s · seed ' + take.motion.seed +
+      '. Drag the timeline to hold a frame. Choose Individual performances to see each person’s own idle.' :
       same ? 'One performance drives every face at the same age. Compare eyelids, cheeks, mouth and silhouette.' :
       'Each face uses its own age, seed and idle settings. Perform cues everyone together.';
     info.textContent = generated ? 'Your face is first. Spread varies the next three. Uncheck a category to keep it. ' + motion +
@@ -181,8 +212,8 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
       if (f.size > 4096) throw Error('Choose a take of at most 4 KiB.');
       const parsed = parseTake(await f.text());
       if (signal.aborted) return;
-      take = parsed;
-      if (mode.length === 2) mode.add(new Option('Saved take','take'));
+      marks.reset(); loaded = parsed;
+      if (!mode.querySelector('option[value="take"]')) mode.add(new Option('Saved take','take'));
       mode.value = 'take'; playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
       rebuild();
     } catch (e) { error.textContent = 'Cannot load take. ' + errorText(e); }
@@ -202,7 +233,12 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
       rebuild();
     } catch (e) { error.textContent = 'Cannot compare. ' + errorText(e); }
   };
-  mode.onchange = people.onchange = rebuild;
+  mode.onchange = () => {
+    marks.reset();
+    playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    rebuild();
+  };
+  people.onchange = rebuild;
   document.addEventListener('visibilitychange',refresh,{signal});
   window.addEventListener('resize',refresh,{signal});
   signal.addEventListener('abort', () => cancelAnimationFrame(request), {once:true});

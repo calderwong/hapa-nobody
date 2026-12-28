@@ -6,6 +6,7 @@ import { FIT_KEYS, LIMITS, PROFILE_KEYS, PROFILE_LIMITS, fit, type Reference } f
 export const SCHEMA = 'hapa-nobody/identity@1';
 export const EDIT_SCHEMA = 'hapa-nobody/identity@2';
 export const DETAIL_SCHEMA = 'hapa-nobody/detail@2';
+export const POSE_SCHEMA = 'hapa-nobody/pose-sheet@1';
 export const HAIR = ['natural', 'ebony', 'chestnut', 'copper', 'blond', 'silver'] as const;
 export type Hair = typeof HAIR[number];
 export interface DetailOptions { samples: 4 | 12 | 32; full: boolean }
@@ -238,7 +239,8 @@ export function parseRecipe(text: string): Recipe {
   const saved = boundedJSON(text);
   // The embedded recipe is the sole editable source in a detailed manifest.
   // File names and shot reports in the envelope are never evaluated or fetched.
-  if (saved && typeof saved === 'object' && 'schema' in saved && saved.schema === DETAIL_SCHEMA) {
+  if (saved && typeof saved === 'object' && 'schema' in saved &&
+      (saved.schema === DETAIL_SCHEMA || (saved.schema === POSE_SCHEMA && 'replay' in saved))) {
     if (!('replay' in saved && 'renderer' in saved)) fail('Detailed manifest', 'is incomplete.');
     const r = validate(saved.replay);
     if (saved.renderer !== 'WebGPU' || r.schema !== EDIT_SCHEMA || r.references.length || r.variation ||

@@ -1,10 +1,11 @@
 import { arrange, type Plan, type Shot } from '../identity/shots.ts';
+import { captureRecipe, type DetailedViews } from '../identity/detail.ts';
 import { resolve, type Identity, type Recipe } from '../identity/recipe.ts';
 import type { Lineup } from '../identity/lineup.ts';
 import { FPS, TakePlayer, type Take } from './take.ts';
 
 export const TAKE_FILE = 'performance.nobody-take.json';
-export const POSE_SCHEMA = 'hapa-nobody/pose-sheet@1';
+export { POSE_SCHEMA } from '../identity/recipe.ts';
 export type PosePlan = Plan & { moments: number[]; take: Take };
 export const momentLimit = (people: number) => people > 1 ? 5 : 8;
 
@@ -47,6 +48,7 @@ export function keyMoments(identity: Identity, take: Take, count = 4): number[] 
 }
 
 export function parseMoments(raw: string, take: Take, people: number): number[] {
+  if (typeof raw !== 'string' || raw.length > 55) throw Error('Enter frame numbers separated by commas.');
   const items = raw.split(',').map(s => s.trim());
   const limit = momentLimit(people), end = FPS*take.seconds;
   if (!items.length || items.length > limit || !items.every(x => /^\d{1,3}$/.test(x) && Number(x)<end))
@@ -70,4 +72,14 @@ export function posePlan(r: Recipe, take: Take, group?: Lineup, frames?: string)
   }
   const columns = group || moments.length <= 4 ? moments.length : Math.ceil(moments.length / 2);
   return { ...arrange('poses',shots,columns,r.sheet), moments, take };
+}
+
+// Re-openable resolved face, including the actual take age. Offset, seed and
+// cues live in the take. Retain the identity's own idle when the take is cleared.
+export function detailedPoses(face: Identity, config: DetailedViews, full: boolean, take: Take, frames?: string) {
+  const setup = structuredClone(config.setup);
+  setup.view.age = take.age;
+  setup.sheet.ages = [take.age];
+  const replay = captureRecipe(face,setup,full,config.samples);
+  return { setup, replay, layout: posePlan(replay,take,undefined,frames) };
 }

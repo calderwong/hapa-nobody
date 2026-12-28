@@ -1,10 +1,12 @@
 /** SAYFA: tuvali sahne işçisine verir; girdi ve arayüz burada kalır. Bu iş parçacığında ağır hesap yoktur. */
-import { readFace } from '../identity/recipe.ts';
+import { readPerformanceLink, type PerformanceLink } from '../motion/launch.ts';
+import type { Identity } from '../identity/recipe.ts';
 import { personFrom } from '../identity/person.ts';
 import { ADAM } from '../sozlesme/kisi.ts';
 import { Arayuz } from './arayuz.ts';
 import { dilSec } from './dil.ts';
 import { readDetailed, type DetailedViews } from '../identity/detail.ts';
+import { guardFaceSwitch } from './linked-face.ts';
 import { captureControl } from './capture.ts';
 import { ozetle } from '../cizici/onbellek.ts';
 import { dinle } from './girdi.ts';
@@ -33,10 +35,11 @@ const olmadi = (n: Neden, /** kart yeterli, bellek yetmedi */ bellek = false): v
 /* eski tarayıcı: betik metni açılamadı (DecompressionStream) ya da Float16Array yok (Chrome 135 öncesi) */ const eski = !sahneKod || !hesapKod || typeof Float16Array === 'undefined';
 // Reject invalid fragments before any simulation workers are started.
 let person = ADAM, faceError = false;
-let chosen: ReturnType<typeof readFace>, details: DetailedViews | undefined;
+let chosen: Identity | undefined, details: DetailedViews | undefined, performanceLink: PerformanceLink | undefined;
 try {
-  chosen = readFace(location.hash);
+  ({ face: chosen, performance: performanceLink } = readPerformanceLink(location.hash));
   if (chosen && arama.has('views1')) details = readDetailed(arama.get('views1')!);
+  if (performanceLink && !details) throw Error('The take needs a camera setup.');
   person = personFrom(chosen);
 } catch {
   faceError = true;
@@ -50,7 +53,8 @@ else if (!navigator.gpu || eski) olmadi(isSecureContext || eski ? 'yok' : 'guven
   if (!elle && !/^[012]$/.test(arama.get('usul') ?? '')) iz = new Iz(telefon); const izP = iz?.basla() ?? Promise.resolve({ kez: 0, sor: false });
   const isci = sahneIsci = new Worker(adres(sahneKod)), hesapAdres = adres(hesapKod), surum = person === ADAM ? ozetle([hesapKod, sahneKod]) : '', hesapci: Worker[] = [], kapilar = Array.from({ length: Math.max(2, Math.min(Number(arama.get('isci')) || /* `?isci=` ölçüm; altıdan çoğu hatların derlenmesini yavaşlatıyordu, hesaplar yine onlardan önce biter */ 6, (navigator.hardwareConcurrency || 4) - 2)) }, () => new MessageChannel()), yolla = (m: Giden, k: Transferable[] = []) => isci.postMessage(m, k); let yuz = false, basti = false, el = false; const bekleyen = new Map<number, { tamam(v: unknown): void; olmaz(e: Error): void }>(); let no = 0;
   const cagri = (ad: string, ...v: unknown[]) => new Promise((tamam, olmaz) => { bekleyen.set(no, { tamam, olmaz }); yolla({ t: 'cagri', no: no++, ad, v }); });
-  const capture = !elle && !kayit && chosen ? captureControl(cagri, chosen, details, arama.get('hafif') === '0') : null;
+  if (!elle && !kayit) guardFaceSwitch();
+  const capture = !elle && !kayit && chosen ? captureControl(cagri, chosen, details, arama.get('hafif') === '0', performanceLink) : null;
   const revealCapture = () => {
     if (capture && durum.evre === 'isik' && (durum.yas || (ilkYas ?? 58) === 58)) capture.show(durum.yas);
   };

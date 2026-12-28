@@ -1,9 +1,14 @@
+import { creditedFiles } from '../credits.ts';
+import type { PerformanceLink } from '../motion/launch.ts';
+import { detailedPoses, TAKE_FILE } from '../motion/poses.ts';
+import { poseManifest } from '../studio/pose-print.ts';
+import { jsonBlob } from '../studio/ui.ts';
 import { FPS, TAKE, type Take } from '../motion/take.ts';
 import { motionSeed, NATURAL } from '../identity/motion.ts';
 import { motionControls } from './motion-controls.ts';
 import { captureRecipe, detailShots, type DetailedViews } from '../identity/detail.ts';
-import { applySetup, DETAIL_SCHEMA, original, type Identity, type Setup } from '../identity/recipe.ts';
-import { plan } from '../identity/shots.ts';
+import { applySetup, DETAIL_SCHEMA, original, type Identity } from '../identity/recipe.ts';
+import { plan, type Plan } from '../identity/shots.ts';
 import { emptySheet, place } from '../studio/print.ts';
 import { sequenceName, zip } from '../studio/pack.ts';
 import { icYas } from '../yas/yas.ts';
@@ -25,8 +30,7 @@ function shownAge(age: number) {
 
 // Use the same captions, ordering and bounding rules as the editor. Preserve
 // full resolution in the individual files when a wide sheet needs smaller tiles.
-async function contactSheet(images: Blob[], setup: Setup, stopped: () => boolean) {
-  const layout = plan(applySetup(original(), setup));
+async function contactSheet(images: Blob[], layout: Plan, stopped: () => boolean) {
   const sheet = emptySheet(layout);
   const c = document.createElement('canvas');
   c.width = layout.scale;
@@ -53,7 +57,7 @@ async function contactSheet(images: Blob[], setup: Setup, stopped: () => boolean
 
 /** Active only for studio launches. A single readback saves the current frame.
  * A set is an explicit, bounded request to the same renderer on the same tab. */
-export function captureControl(command: Command, person: Identity, config?: DetailedViews, full = false) {
+export function captureControl(command: Command, person: Identity, config?: DetailedViews, full = false, initial?: PerformanceLink) {
   const root = document.createElement('div');
   const style = document.createElement('style');
   root.id = 'save-frame';
@@ -121,7 +125,31 @@ export function captureControl(command: Command, person: Identity, config?: Deta
     dialog.close();
     lock(false);
   };
-  async function film(loaded?: Take, match?: boolean) {
+  async function poses(take: Take, frames: string) {
+    if (!config) throw Error('Open a Studio face first.');
+    const { setup, replay, layout } = detailedPoses(person,config,full,take,frames.trim() || undefined);
+    progress.max = Math.max(...layout.moments)+1;
+    const images = await command('motionFilm',JSON.stringify(take),JSON.stringify(config),layout.moments.join(','));
+    if (!images || cancelled) { cancelled = true; return; }
+    if (!Array.isArray(images) || images.length !== layout.moments.length ||
+        !images.every(item => item instanceof Blob && item.type === 'image/png'))
+      throw Error('The detailed pose set did not finish.');
+    message.textContent = 'Assembling the pose sheet…';
+    const sheet = await contactSheet(images,layout,() => cancelled);
+    if (!sheet || cancelled) return;
+    const files = creditedFiles();
+    images.forEach((image,i) => files.set(sequenceName(i),image));
+    files.set('sheet.png',sheet.png);
+    files.set('identity.nobody.json',jsonBlob(replay));
+    files.set('setup.nobody-shots.json',jsonBlob(setup));
+    files.set(TAKE_FILE,jsonBlob(take));
+    files.set('manifest.json',jsonBlob({ ...poseManifest(replay,layout), renderer:'WebGPU',
+      samples:config.samples, replay }));
+    message.textContent = 'Packing detailed poses…';
+    const archive = await zip(files);
+    if (!cancelled) save(archive,'nobody-' + person.seed + '-age-' + take.age + '-poses-' + take.motion.seed + '.zip');
+  }
+  async function film(loaded?: Take, match?: boolean, frames?: string) {
     if (dialog.open) return;
     begin(true, (loaded?.seconds ?? 4) * FPS);
     try {
@@ -132,6 +160,7 @@ export function captureControl(command: Command, person: Identity, config?: Deta
         motion: { ...(person.motion ?? NATURAL), seed: motionSeed(person.motion, person.seed) },
       };
       if (cancelled) return;
+      if (frames !== undefined) return await poses(take,frames);
       const clip = await command('motionFilm', JSON.stringify(take), match && config ? JSON.stringify(config) : undefined);
       if (cancelled) return;
       if (!clip) { cancelled = true; return; }
@@ -152,14 +181,14 @@ export function captureControl(command: Command, person: Identity, config?: Deta
         const result = await command('referenceViews', JSON.stringify(config)) as TurnOutput | null;
         if (!result || cancelled) return;
         if (result.images.length !== shots.length) throw Error('The requested set did not finish.');
-        const files = new Map<string, Blob>();
+        const files = creditedFiles();
         result.images.forEach((image,i) => files.set(sequenceName(i), image));
         const age = shownAge(result.age);
         const setup = structuredClone(config.setup);
         setup.view.age = age;
         setup.sheet.ages = [age];
         message.textContent = 'Assembling the sheet…';
-        const sheet = await contactSheet(result.images, setup, () => cancelled);
+        const sheet = await contactSheet(result.images, plan(applySetup(original(), setup)), () => cancelled);
         if (!sheet || cancelled) return;
         files.set('sheet.png', sheet.png);
         files.set('setup.nobody-shots.json', new Blob([JSON.stringify(setup, null, 2) + '\n'], { type: 'application/json' }));
@@ -180,13 +209,22 @@ export function captureControl(command: Command, person: Identity, config?: Deta
       finally { end(); }
     };
   }
-  const motion = motionControls(root, person, command, report, film, !!config);
+  const motion = motionControls(root, person, command, report, film, !!config, initial);
   root.append(status);
   document.body.append(root);
   return {
-    show(ages: boolean) { root.hidden = false; series.hidden = !ages; },
+    show(ages: boolean) {
+      const first = root.hidden;
+      root.hidden = false;
+      series.hidden = !ages;
+      if (first && initial) motion.reveal();
+    },
     update(view: number, sample: number) {
       if (!dialog.open || cancel.disabled) return;
+      if (movie && config && view < -1) {
+        message.textContent = 'Pose at frame ' + (-view-2) + ' · ' + sample + ' / ' + config.samples + ' samples';
+        return;
+      }
       if (movie && view === -1) {
         progress.value = sample;
         message.textContent = 'Detailed take · frame ' + sample + ' / ' + progress.max;

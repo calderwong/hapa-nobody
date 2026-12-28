@@ -13,6 +13,11 @@ dialog.take-dialog { width: min(770px,96vw); }
   .take-grid .field { margin-bottom: 6px; }
 }
 dialog.pose-dialog { width:min(1060px,96vw); }
+.transfer { border-top:1px solid #364357; margin-top:12px; padding-top:10px; }
+.transfer summary { cursor:pointer; font-size:13px; color:var(--gold); }
+.transfer .live-options { margin-top:9px; }
+.transfer select { max-width:100%; }
+.transfer .button { font-size:13px; padding:6px 9px; }
 .pose-dialog canvas { display:block; max-width:100%; max-height:53dvh; margin:14px auto; width:auto; height:auto; }
 .pose-dialog canvas[hidden] { display:none; }
 .pose-dialog #pose-frames { width: min(19em,100%); font: 13px var(--mono); }
@@ -36,10 +41,25 @@ dialog.compare-motion { width: fit-content; max-width: 96vw; }
 .live-options { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .live-options button, .live-options select { font-size: 13px; padding: 6px 9px; min-height: 32px; }
 .live-options .mono { margin-left: auto; color: var(--gold); }
+.frame-marks { gap:4px; }
+.frame-marks[hidden], .frame-marks span:empty { display:none; }
+.frame-marks span { display:flex; flex-wrap:wrap; gap:4px; }
+.frame-marks span button { color:var(--gold); font:12px var(--mono); padding-inline:5px; }
+.take-grid .frame-marks { margin-top:6px; }
+#study-cast { margin-top:6px; padding:5px 0; font-size:13px; color:var(--gold); }
+#compare-seek { width:100%; margin:0 0 11px; accent-color:var(--gold); cursor:ew-resize; }
+#compare-seek[hidden], .live-options [hidden] { display:none; }
 @media (max-width: 740px) {
   dialog.compare-motion { padding-inline: 12px; width: 96vw; }
   .live-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .live-grid figure { width: 100%; }
+  .compare-motion .live-grid { margin-block:10px; }
+  .compare-motion .live-grid canvas {
+    width:min(100%,20dvh); margin-inline:auto;
+  }
+  .compare-motion .live-grid .text { margin-top:1px; }
+  .compare-motion #compare-seek { margin-bottom:4px; }
+  .compare-motion .live-options { gap:5px; }
   .live-grid figcaption { font-size: 13px; }
   .live-options button, .live-options select { font-size: 12px; padding-inline: 6px; }
 }

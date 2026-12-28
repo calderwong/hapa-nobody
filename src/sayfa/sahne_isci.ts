@@ -31,6 +31,7 @@ import { El, type Goren, tutulur } from './el.ts';
 import { cocukPay, type GovdePay, govdePay } from './boyun.ts';
 import { type GovdeYer, govdeYer } from '../huy/govde.ts';
 import { Govde, Secim } from './gecis.ts';
+import { parseMoments } from '../motion/poses.ts';
 import { FPS, parseTake, TakePlayer } from '../motion/take.ts';
 import { videoWriter, type Writer } from '../studio/film.ts';
 import { icYas } from '../yas/yas.ts';
@@ -233,19 +234,30 @@ class Sahne {
     this.onceTazele = performance.now();
     return this.held;
   }
+  // Resizing a canvas discards its last presentation. While paused there
+  // is no animation tick to replace it. Reuse the held controller state.
+  refreshHeld() {
+    if (!this.held || !this.hal || this.capturing || this.dur || this.olu) return;
+    this.takePose = this.hal;
+    try { this.kare(1 / 120); } finally { this.takePose = undefined; }
+  }
   cancelViews = false;
   // The native physics, eyelids, material, hair and lights stay in this one
   // scene. Only the input poses come from the portable 120 Hz performance.
-  async motionFilm(text: string, settings?: string) {
+  async motionFilm(text: string, settings?: string, times?: string) {
     const take = parseTake(text);
-    const view = settings === undefined ? undefined : readDetailed(settings).setup.view;
+    const config = settings === undefined ? undefined : readDetailed(settings);
+    const view = config?.setup.view;
+    const moments = times === undefined ? undefined : parseMoments(times,take,1);
+    if (moments && !view) throw Error('Detailed poses require a Studio camera.');
+    const stills: Blob[] = [];
     if (this.capturing || this.dur || this.olu || this.elle || this.perdede || !this.fizik || !this.yas ||
         !this.hal || this.ilkGoruntu || !this.agiz || this.agizBekle)
       throw Error('Wait for the complete simulation to load.');
     const age = icYas(take.age);
     if (age < yasAcik[0] || age > yasAcik[1]) throw Error('The age in this take is still loading.');
     if (this.el.dolu || this.yasTut) throw Error('Release the face and age control before recording.');
-    const width = 512, height = 640, frames = take.seconds * FPS;
+    const width = 512, height = 640, frames = moments ? Math.max(...moments) + 1 : take.seconds * FPS;
     const previous = { age: this.yas.yas, pose: this.hal, copy: this.perde.cek, rings: this.halkasiz };
     const player = new TakePlayer(this.fizik.kisi, take);
     const stopped = () => this.cancelViews || this.olu || this.dur;
@@ -259,11 +271,12 @@ class Sahne {
       await this.okuma;
     };
     try {
-      writer = await videoWriter(width, height, frames);
+      if (!moments) writer = await videoWriter(width, height, frames);
       await this.g.d.queue.onSubmittedWorkDone();
       await this.okuma;
       if (stopped()) return null;
-      this.perde.cek = this.halkasiz = true;
+      this.perde.cek = !moments;
+      this.halkasiz = true;
       this.takeView = view;
       this.boyut(width, height);
       this.yas.git(age, true);
@@ -273,13 +286,28 @@ class Sahne {
       for (let i = 0; i < frames; i++) {
         if (stopped()) return null;
         await draw(player.sample(i), 1 / FPS);
-        const pixels = await readFrame(this);
-        if (pixels.width !== width || pixels.height !== height) throw Error('Unexpected detailed frame size.');
-        await writer.add(pixels, i);
+        if (writer) {
+          const pixels = await readFrame(this);
+          if (pixels.width !== width || pixels.height !== height) throw Error('Unexpected detailed frame size.');
+          await writer.add(pixels, i);
+        } else if (moments && view && config && moments.includes(i)) {
+          // Run the solver in order. Accumulate camera samples without an
+          // extra solver step, then place the PNG in the requested order.
+          const k = shotCamera(view, M0, [0,0,0]);
+          const isik = siperle(shotLights(view, k), this.M, this.T);
+          const scene = SAHNE({ kamera:k, poz:POZ, pozlama:POZLAMA, isik, fon:1 });
+          const size = config.setup.sheet.size;
+          const [png] = await this.c.z.fotoDizisi([scene], config.samples, [size,size*1.25],
+            (_, sample) => yolla({ t:'viewProgress', view: -2-i, sample }), stopped);
+          if (stopped()) return null;
+          if (!png) throw Error('The detailed pose did not finish.');
+          stills[moments.indexOf(i)] = png;
+          this.c.z.kipirdadi();
+        }
         yolla({ t: 'viewProgress', view: -1, sample: i + 1 });
       }
-      const movie = await writer.finish();
-      return stopped() ? null : movie;
+      const output = writer ? await writer.finish() : stills;
+      return stopped() ? null : output;
     } finally {
       try {
         writer?.close();
@@ -333,6 +361,7 @@ class Sahne {
       if (!this.olu) {
         this.boyut(...boyutlar);
         this.c.z.kipirdadi();
+        this.refreshHeld();
       }
     }
   }
@@ -359,7 +388,7 @@ class Sahne {
     const A = this.alet, { kademe } = this; if (!A) return; if (A.dar !== this.darlik) { this.darlik = A.dar; this.boyut(this.en, this.boy); } const y = A.tepe > 0.2 ? A.tepe : 0; if (y === this.tepe) this.tepeDur = 0; else if (y > this.tepe || (this.tepeDur += dt) > 2) { this.tepe = y; this.tepeDur = 0; if (kademe.alet(y)) this.c.z.nitelik(kademe.nitelik); }
     this.atisT = A.atista ? this.atisT + dt : 0; kademe.donuk = this.tepe > 0 && this.atisT > 0 && this.atisT < 2.5;
   }
-  /** Tanıtım çekimi: derinin üstünde halka yok, imleç görünür. */ halkasiz = false; /** Kart durdu: sekme değişince döngü yeniden başlamasın. */ olu = false; gizli(g: boolean): void { if (!this.elle) ARKA.gec(g ? 'serbest' : 'kare'); this.once = 0; if (g) { this.dur = true; } else if (this.dur && !this.elle && !this.olu) { this.dur = false; this.iste(this.dongu); } }
+  /** Tanıtım çekimi: derinin üstünde halka yok, imleç görünür. */ halkasiz = false; /** Kart durdu: sekme değişince döngü yeniden başlamasın. */ olu = false; gizli(g: boolean): void { if (!this.elle) ARKA.gec(g ? 'serbest' : 'kare'); this.once = 0; if (g) { this.dur = true; } else if (this.dur && !this.elle && !this.olu) { this.dur = false; this.refreshHeld(); this.iste(this.dongu); } }
 }
 
 /** Bir tazeleme, en çok 100 ms: kart süreci gölgelendirici derlerken tazeleme saniyeyi bulabiliyor. */
@@ -497,7 +526,7 @@ async function resim(s: Sahne, type: string): Promise<Blob> {
 }
 /** Araç kolu. */
 const KOL: Record<string, (s: Sahne, ...v: never[]) => unknown> = {
-  motionFilm(s, text: string, settings?: string) { return s.motionFilm(text, settings); },
+  motionFilm(s, text: string, settings?: string, times?: string) { return s.motionFilm(text, settings, times); },
   motionHold(s, value: boolean) {
     if (typeof value !== 'boolean') throw Error('Choose play or pause.');
     return s.holdPose(value);
@@ -584,7 +613,7 @@ self.onmessage = (e: MessageEvent<Giden>) => {
     if (m.t === 'gizli' && m.gizli) sahne.cancelViews = true;
     if (m.t !== 'gizli' && m.t !== 'cagri') return;
   }
-  if (m.t === 'boy') { boyutlar = [m.en, m.boy]; sahne?.boyut(m.en, m.boy); return; } if (m.t === 'g') { if (sahne) sahne.girdi(m.g); else karanlikta?.girdi(m.g); if (!sahne && (m.g.tur === 'oyna' || m.g.tur === 'cik')) birikmis.splice(0, 99, m.g); return; } if (m.t === 'gizli') { gizliMi = m.gizli; sahne?.gizli(m.gizli); return; } if (m.t === 'yasTut') { if (sahne) sahne.yasTut = m.tut; return; } if (m.t === 'yas') { if (sahne?.yas) yasGit(m.yas); else ilkYas = m.yas; /* `ilkYas` ilk karede katmanı bekletir: her sürüklemede yazılınca, durulan yaşın bütün pişirmesi tek seferde kuyruğa giriyor, yüz donuyordu */ return; } if (m.t === 'nefesIste') { nefesIste = m.acik; if (sahne) sahne.nefesli = m.acik; return; } if (m.t === 'oran') { pikselOrani = m.oran; if (sahne) sahne.oran = m.oran; return; }
+  if (m.t === 'boy') { boyutlar = [m.en, m.boy]; sahne?.boyut(m.en, m.boy); sahne?.refreshHeld(); return; } if (m.t === 'g') { if (sahne) sahne.girdi(m.g); else karanlikta?.girdi(m.g); if (!sahne && (m.g.tur === 'oyna' || m.g.tur === 'cik')) birikmis.splice(0, 99, m.g); return; } if (m.t === 'gizli') { gizliMi = m.gizli; sahne?.gizli(m.gizli); return; } if (m.t === 'yasTut') { if (sahne) sahne.yasTut = m.tut; return; } if (m.t === 'yas') { if (sahne?.yas) yasGit(m.yas); else ilkYas = m.yas; /* `ilkYas` ilk karede katmanı bekletir: her sürüklemede yazılınca, durulan yaşın bütün pişirmesi tek seferde kuyruğa giriyor, yüz donuyordu */ return; } if (m.t === 'nefesIste') { nefesIste = m.acik; if (sahne) sahne.nefesli = m.acik; return; } if (m.t === 'oran') { pikselOrani = m.oran; if (sahne) sahne.oran = m.oran; return; }
   if (m.t === 'alet') { sahne?.aletSec(m.ad, m.hemen); return; } if (m.t === 'isi') { sahne?.alet?.isiSec(m.C); return; } if (m.t === 'aletKaydir') { sahne?.alet?.kol?.kaydir(m.dx, m.dy); sahne?.nisanGoster(); return; } if (m.t === 'aletBas') { sahne?.aletBas(m.basili); return; } if (m.t === 'agir') return; /* kademe */
   const s = sahne, f = KOL[m.ad]; void (async () => { try { if (!s || !f) throw new Error(`kol: ${m.ad}`); yolla({ t: 'cevap', no: m.no, v: await (f as (s: Sahne, ...v: unknown[]) => unknown)(s, ...m.v) }); } catch (h) { yolla({ t: 'cevap', no: m.no, hata: String((h as Error).stack ?? h) }); } })();
 };

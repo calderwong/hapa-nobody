@@ -12,6 +12,7 @@ import { decodeRig, type Rig } from './rig.ts';
 import { motionPanel } from './motion-panel.ts';
 import { takeDialog } from './take-dialog.ts';
 import { TAKE, parseTake } from '../motion/take.ts';
+import { studyCast } from '../motion/study.ts';
 import { compareMotion } from './compare-motion.ts';
 import './motion.css';
 import { dials } from './panels.ts';
@@ -124,12 +125,13 @@ function start(mesh: Mesh, rig: Rig) {
   function sheet(group: Lineup) {
     exportDialog(mesh,group.members[0],'preview',group,() => compare(group));
   }
-  function compare(saved?: Lineup, generate = false) {
+  function compare(saved?: Lineup, generate = false, study = false) {
     compareMotion(mesh,rig,saved?.members[0] ?? current(),{
-      saved, generate, sheet,
+      saved, generate, sheet, study,
       edit(r) { replace(r); tab('motion'); notice('Editing ' + r.name + '. Save the recipe to keep this identity.'); },
     });
   }
+  btn('study-cast').onclick = () => compare(studyCast(),false,true);
   btn('generate-cast').onclick = () => compare(undefined,true);
   btn('save').onclick = () => download(jsonBlob(current()), filename(current().name) + '.nobody.json');
   btn('open').onclick = () => input('file').click();
@@ -205,6 +207,15 @@ function start(mesh: Mesh, rig: Rig) {
   tab('motion');
   sync();
   get('loading').hidden = true;
+  if (__STUDIO_ONLY__) {
+    const panel = get('open-detail').parentElement!;
+    panel.replaceChildren();
+    const note = document.createElement('p');
+    note.className = 'subtle';
+    note.textContent = 'Standalone Studio · use the paired offline kit to open the full WebGPU simulation.';
+    panel.append(note);
+  }
+  if (__STUDIO_ONLY__ || location.hash === '#study') btn('study-cast').click();
 }
 
 async function main() {

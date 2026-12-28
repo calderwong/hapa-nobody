@@ -1,3 +1,4 @@
+import { creditedFiles } from '../credits.ts';
 import { shotSetup, type Recipe } from '../identity/recipe.ts';
 import { LINEUP_FILE, type Lineup } from '../identity/lineup.ts';
 import { momentLimit, posePlan, TAKE_FILE } from '../motion/poses.ts';
@@ -7,16 +8,47 @@ import type { Rig } from './rig.ts';
 import { filename, sequenceName, zip } from './pack.ts';
 import { emptySheet, place } from './print.ts';
 import { poseManifest, poseRenderer } from './pose-print.ts';
+import { transferControl } from './transfer.ts';
 import { button, download, el, errorText, imageBlob, jsonBlob, modal, show } from './ui.ts';
+
+// Mark exactly what is on screen, even mid-blink. Keep the order the
+// artist picked and let them remove individual frames before export.
+export function frameMarks(people: number, hold: () => number) {
+  const frames: number[] = [], limit = momentLimit(people);
+  const element = el('div',undefined,'live-options frame-marks');
+  const mark = button('Mark frame',() => {
+    const i = hold();
+    if (!frames.includes(i) && frames.length < limit) frames.push(i);
+    sync();
+  });
+  mark.title = 'Pause and add this frame to the pose sheet';
+  const list = el('span');
+  list.setAttribute('aria-label','Marked frames');
+  function sync() {
+    mark.disabled = frames.length >= limit;
+    list.replaceChildren();
+    for (const n of frames) {
+      const remove = button(n + ' ×',() => { frames.splice(frames.indexOf(n),1); sync(); },'text');
+      remove.setAttribute('aria-label','Unmark frame ' + n);
+      list.append(remove);
+    }
+  }
+  element.append(mark,list);
+  return {
+    element,
+    selected: () => frames.length ? frames.join(',') : undefined,
+    reset() { frames.length = 0; sync(); },
+  };
+}
 
 // Allow closing a take or lineup and opening its sheet without overlapping
 // the original animation, outstanding timers or either dialog's cleanup.
-export function goToPoses(from: HTMLElement, mesh: Mesh, rig: Rig, r: Recipe, take: Take, group?: Lineup) {
+export function goToPoses(from: HTMLElement, mesh: Mesh, rig: Rig, r: Recipe, take: Take, group?: Lineup, frames?: string) {
   const dialog = from.closest('dialog')!;
-  dialog.addEventListener('close',() => poseDialog(mesh,rig,r,take,group),{once:true});
+  dialog.addEventListener('close',() => poseDialog(mesh,rig,r,take,group,frames),{once:true});
   dialog.close();
 }
-function poseDialog(mesh: Mesh, rig: Rig, r: Recipe, take: Take, group?: Lineup) {
+function poseDialog(mesh: Mesh, rig: Rig, r: Recipe, take: Take, group?: Lineup, marked?: string) {
   const { content, signal } = modal('Pose sheet','sheet-dialog pose-dialog');
   const count = group?.members.length ?? 1, limit = momentLimit(count);
   const detail = el('p',(group ? group.members.map(m=>m.name).join(' · ') : r.name) +
@@ -50,16 +82,19 @@ function poseDialog(mesh: Mesh, rig: Rig, r: Recipe, take: Take, group?: Lineup)
   bottom.append(pack,save);
   const caption = el('p','Enter up to ' + limit + ' frame numbers, separated by commas. Captions show seconds. The ZIP includes individual frames, the take, settings, names and any saved reference measurements.','subtle');
   content.append(detail,top,progress,image,hint,bottom,caption);
+  const transfer = __STUDIO_ONLY__ ? undefined : transferControl(r,group?.members);
+  if (transfer) content.append(transfer.body);
   image.setAttribute('aria-label','Pose sheet at the selected times');
   input.onkeydown = e => { if (e.key === 'Enter') apply.click(); };
-  input.oninput = () => { save.disabled = pack.disabled = true; hint.textContent = 'Render these frames to update the sheet.'; };
+  input.oninput = () => { if (transfer) transfer.body.hidden = true; save.disabled = pack.disabled = true; hint.textContent = 'Render these frames to update the sheet.'; };
   async function draw(frames?: string) {
+    if (transfer) transfer.body.hidden = true;
     for (const control of [input,apply,find,even,save,pack]) control.disabled = true;
     try {
       const plan = posePlan(r,take,group,frames);
       input.value = plan.moments.join(', ');
       const tileAt = poseRenderer(mesh,rig,r,plan);
-      files = new Map();
+      files = creditedFiles();
       sheet = undefined;
       files.set(group ? LINEUP_FILE : 'identity.nobody.json',jsonBlob(group ?? r));
       files.set(TAKE_FILE,jsonBlob(take));
@@ -81,6 +116,7 @@ function poseDialog(mesh: Mesh, rig: Rig, r: Recipe, take: Take, group?: Lineup)
       sheet = await imageBlob(picture);
       files.set('sheet.png',sheet);
       show(image,picture); image.hidden = false;
+      transfer?.set(take,plan.moments.join(','));
       hint.textContent = plan.shots.length + ' frames · ' + plan.width + ' × ' + plan.height + ' px';
       save.disabled = pack.disabled = false;
     } catch (e) { hint.textContent = errorText(e); }
@@ -89,5 +125,5 @@ function poseDialog(mesh: Mesh, rig: Rig, r: Recipe, take: Take, group?: Lineup)
       progress.hidden = true;
     }
   }
-  void draw();
+  void draw(marked);
 }

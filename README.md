@@ -12,11 +12,14 @@
 **Start with [Reference Studio](docs/reference-studio.md).** Create a face with a seed,
 17 shape controls, optional front or side references and adjustable grooming. Watch it breathe, look around
 and react. **Motion → Side by side** puts several faces under the same performance.
+**Watch four faces** puts the original, Ari, Mika and Jules on a common timeline.
 **Generate a cast** makes three editable alternatives. **Record a take** saves
 reusable timing and silent animation. Use **Pose sheet** for matching expression
 references across the cast. Studio runs on the CPU.
 Open the detailed WebGPU simulation only when you need it. There, **Motion → Load take**
-applies the same performance to the physical face for a detailed WebM export.
+applies the same performance to the physical face. **Detailed poses ZIP** renders
+multi-sample PNGs at exact frames. **Export WebM** records the whole take. From
+a Studio pose sheet, **Send to simulation** transfers one actor and the chosen frames.
 
 This fork starts with one measured fictional head. It retains the original facial structure,
 age model, strand layout and expressions. The source portraits and the original fitting
@@ -33,12 +36,14 @@ npm run references -- --preset Rowan --out exports/rowan
 ```
 
 - **studio.html** runs offline without WebGPU or network requests. For the editor alone use
-  `npm run build:studio`. Choose **Add reference → Try a sample** to walk through a fit.
+  `npm run build:studio`. For an isolated interactive comparison without a viewer link,
+  use `npm run build:standalone` and open `dist/standalone/studio.html`. Choose **Add reference → Try a sample** to walk through a fit.
 - [**Motion**](docs/reference-studio.md#motion-and-replay) controls idle timing, expressiveness,
   movement, blinking, breathing, attention and warmth. The animation seed can follow
   the identity or be held constant across faces. Replay and export work offline.
 - **Save recipe** stores the face, measurements, motion and shot settings. **Export → Reference pack**
-  writes individual PNGs, a sheet, a shot manifest and the recipe. **Open recipe** restores the edits.
+  writes individual PNGs, a sheet, a shot manifest and the recipe. All new packs include
+  a portable `credits.md` with Mercan’s links, research references and notices. **Open recipe** restores the edits.
 - **Sheet → Save setup** transfers camera, age, light, finish and shot list to a different face.
   **Compare saved faces** applies the current framing to one to four additional recipes.
 - **index.html** is the detailed WebGPU simulation. Keep it beside `studio.html` for

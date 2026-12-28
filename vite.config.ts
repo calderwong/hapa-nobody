@@ -54,9 +54,10 @@ const tek = (page: string): Plugin => ({
 });
 /** Aletler (fener, su, fön, sıcaklık) kendiliğinden gelir, `?alet=0` kapatır. `ALET=0` ile derlenirse yalnız `?alet=1` ile gelirler. Yalnız sayfanın betiğine girer: işçilerin metni, dolayısıyla açılış deposunun sürümü iki derlemede aynıdır. */ const ALET = process.env.ALET !== '0';
 export default defineConfig(({ mode }) => {
-  const studio = mode === 'studio', page = studio ? 'studio.html' : 'index.html';
+  const solo = mode === 'standalone';
+  const studio = solo || mode === 'studio', page = studio ? 'studio.html' : 'index.html';
   return {
-    base: './', define: { __ALET__: JSON.stringify(ALET) }, root: fileURLToPath(new URL('.', import.meta.url)),
+    base: './', define: { __ALET__: JSON.stringify(ALET), __STUDIO_ONLY__: JSON.stringify(solo) }, root: fileURLToPath(new URL('.', import.meta.url)),
     plugins: [kopru(), sade(), kod(), mesh(), tek(page)],
     server: { host: '127.0.0.1', port: 5510 }, preview: { host: '127.0.0.1', port: 4510 },
     build: { target: 'es2022', sourcemap: false, emptyOutDir: !studio,

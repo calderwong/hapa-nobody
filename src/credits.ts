@@ -1,4 +1,12 @@
 import notice from '../NOTICE.md?raw';
+import license from '../LICENSE?raw';
+import thirdParty from '../THIRD_PARTY_NOTICES.md?raw';
+import { portableCredits } from './credit-text.ts';
+
+export function creditedFiles() {
+  const credits = new Blob([portableCredits(notice,license,thirdParty)],{type:'text/markdown'});
+  return new Map<string,Blob>([['credits.md',credits]]);
+}
 
 // The two viewers share one local citation list. External links are only opened on request.
 export function appendCredits(parent: HTMLElement) {

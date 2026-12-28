@@ -8,6 +8,12 @@ The original measurements came from Gemini portraits. Mercan credits Claude Opus
 
 Both pages work offline after the build. There is no generation service, account, model download or API key.
 
+## Try a performance
+
+Press **Watch four faces**. At age 38, the original, Ari, Mika and Jules run the same 12-second idle. Watch the slight changes of gaze, blink timing and breath. In the first menu switch to **Laugh & brow raise · 4 s**. Drag the timeline to compare the blink around frame 22 and the open mouth around frame 37. **Save take** keeps the movement. **Save lineup** keeps the four editable recipes with their independent idle settings. Switch to **Individual performances** to see them. **Edit** opens one face in Studio.
+
+These examples are generated from ordinary settings. You can apply the two example takes to any other cast in **Side by side**. For a direct comparison link, open `studio.html#study`. The optional `npm run build:standalone` builds `dist/standalone/studio.html` for a one-file host. It begins in this comparison and hides launches of the separate WebGPU page.
+
 ## First run
 
 With Node 24.2 or later and the lockfile in this checkout, run
@@ -88,9 +94,17 @@ For higher detail, open the simulation, then its **Motion** panel. Direct the sa
 
 Choose **Pose sheet** in a take or comparison. Load a saved take first for identical cues across several people. Otherwise a comparison starts a fresh idle with the settings of the leading actor. Each row represents one person. The first recipe supplies the camera and light. The take sets everyone's age.
 
+In **Record a take** or a timed comparison, drag the timeline and choose **Mark frame** to keep a blink or a look. Mark up to eight frames for one person or five across a group. Click the numbered × to remove a mark. **Pose sheet** uses the order you picked. Choosing a different take clears the marks. If you leave the selection empty, the app finds four poses.
+
 **Find expressions** samples the actual head, eyes, jaw, breathing and muscle movement. It selects four distinct moments including the initial frame and reserves a response for each cue. **Even spacing** distributes the frames through the clip. For exact choices, enter zero-based frame numbers separated by commas and press **Render frames**. Use up to eight for one person or five per row for a cast. Frame 24 is one second into the clip. A four-second take ends at 95.
 
 **Save poses ZIP** includes the identity or lineup, take, camera setup, captioned sheet, individual PNGs and a manifest mapping each image to its frame. For the same sheet again, keep the same version and use the frame numbers recorded under `moments`.
+
+### Send a take to the detailed face
+
+In **Record a take** or a finished **Pose sheet**, expand **Send to simulation**. For a group, select one person. Click **Launch WebGPU** once. The new tab opens with the take already in **Motion**. The take age, the first recipe’s framing and the frame order from the sheet travel with that person. The URL fragment includes the resolved face and performance controls. It excludes the label, sources and record IDs. You can keep the lightweight sheet open and close each heavy tab before choosing another face. If the browser updates just the fragment of a link in the same tab, the scene stays loaded until you choose **Load linked face**. **Keep current face** restores the original URL.
+
+**Detailed poses ZIP** uses the Studio camera and light. Leave the frames blank for four automatic expressions or enter one to eight distinct, zero-based frames in display order. For example, `37,0,22,90` starts the sheet with the laugh. The solver always runs forward. At each requested moment it holds the pose to accumulate 4, 12 or 32 lighting samples at the requested 384, 640 or 1024 px width. Use **Open simulation** in Studio to change samples and quality before recording. The downloaded archive contains numbered PNGs, the sheet, take, resolved identity, setup and frame manifest. Reopen the manifest or identity in Studio to edit the face and load the take separately to replay the performance. This path does not require a video encoder.
 
 ### Film the detailed face
 
@@ -186,6 +200,7 @@ Input images stay in the local marking session. Closing it releases the canvases
 | `*.nobody-take.json` | `hapa-nobody/take@1` with fixed behavior seed, age, two optional native actions, dials and length. No source or subject measurements. |
 | `setup.nobody-shots.json` | `hapa-nobody/shots@1` with view and sheet settings only. |
 | `lineup.nobody.json` | `hapa-nobody/lineup@1` ordered recipes and age/pose choices. Repeated IDs can represent different revisions. |
+| `credits.md` | Each ZIP and command-line export includes Ediz Ege Mercan’s links, all upstream credits, the MIT license and third-party notices. |
 | `manifest.json` | A list of resolved frames and their positions in the sheet for Studio. Pose sheets use `hapa-nobody/pose-sheet@1` and store exact moments at 24 fps. Detailed captures use `hapa-nobody/detail@2` with an embedded replay recipe. |
 
 Simulation links include bounded camera and resolved face parameters. They omit photos, original IDs, names, source hashes and landmark measurements. Treat the parameters themselves as identifying if relevant. The original viewer may cache startup data in IndexedDB. Custom faces bypass the large derived cache to prevent cross-identity reuse and per-person disk growth. They still incur a full simulation startup per new face.
@@ -215,7 +230,7 @@ The generated motion data is an application asset derived from the same licensed
 | `tools/model.mjs`, `tools/occlusion.mjs` and `vite.config.ts` | At build time pack the existing 27,841-vertex proxy, three age deltas, masks and occlusion. Store coordinates in 0.01 mm units and embed the compressed data in Studio. |
 | `src/identity/motion.ts`, `src/motion/` and `src/sayfa/hal.ts` | Validate motion settings and portable takes. Run the native actor and apply the chosen dials after age interpolation. |
 | `src/identity/cast.ts`, `traits.ts` and `src/studio/fibers.ts` | Generate independent alternatives, control sculpt and grooming, and attach preview strands to moving triangles. |
-| `src/motion/poses.ts` and `src/studio/pose-print.ts` | Sample the performance clock, select expressions and reproduce timed sheets in both the editor and CLI. |
+| `src/motion/poses.ts`, `src/motion/launch.ts` and `src/studio/pose-print.ts` | Sample the performance clock, select expressions and reproduce timed sheets in both the editor and CLI. |
 | `src/studio/rig.ts`, `mouth.ts` and `tools/bake-motion.mjs` | Calibrate and apply lightweight 3D facial responses and mouth geometry. |
 | `src/studio/` and `tools/reference.mjs` | Reuse the CPU projection, rasterizer, materials, captions, shot planning and export geometry in the browser and CLI. |
 | `src/sayfa/`, `src/cizici/`, `src/kil/` and `src/doku/` | Send validated inputs to the scene and compute workers. The detailed path uses the 165,855-vertex head, original simulation, strand shading and multisampled captures. Restore live drawing after the series. |

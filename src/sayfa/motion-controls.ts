@@ -1,4 +1,5 @@
-import { parseTake, type Take } from '../motion/take.ts';
+import type { PerformanceLink } from '../motion/launch.ts';
+import { FPS, parseTake, type Take } from '../motion/take.ts';
 import { ACTIONS } from '../motion/behavior.ts';
 import { DIALS, NATURAL, STYLES, dialKeys, type Motion } from '../identity/motion.ts';
 import type { Identity } from '../identity/recipe.ts';
@@ -9,7 +10,7 @@ import { appendCredits } from '../credits.ts';
 // age slider, tools, sound and interaction in the original worker.
 export function motionControls(root: HTMLElement, person: Identity,
   command: (name: string, ...args: unknown[]) => Promise<unknown>, report: (e: unknown) => void,
-  render: (take?: Take, match?: boolean) => Promise<void>, canMatch: boolean) {
+  render: (take?: Take, match?: boolean, frames?: string) => Promise<void>, canMatch: boolean, initial?: PerformanceLink) {
   const style = document.createElement('style');
   style.textContent = `
     body:has(#live-tools:not([hidden])) #sahne { width: calc(100% - 340px); }
@@ -24,6 +25,9 @@ export function motionControls(root: HTMLElement, person: Identity,
     #save-frame #live-tools button, #live-tools select { color: #f6d697; background:#192434; padding:7px;
       font: 12px system-ui; border:1px solid #51647a; border-radius:6px; }
     #live-tools select { min-width:0; flex:1; }
+    #detail-frames { min-width:0; flex:1; background:#0d1520; border:1px solid #51647a;
+       padding:7px; border-radius:6px; color:#f6d697; font:12px system-ui; }
+    #detail-frames::placeholder { color:#afbed1; }
     #live-tools input[type=range] { width:112px; height:16px; accent-color:#f6c96d; }
     #live-tools a { color:#ffdb94; text-decoration:underline; }
     #live-tools details { margin-top:8px; border-top:1px solid #51647a; padding-top:9px; }
@@ -93,9 +97,15 @@ export function motionControls(root: HTMLElement, person: Identity,
   load.id = 'detail-load'; record.id = 'detail-film';
   label.className = 'take-label'; label.setAttribute('role','status');
   file.id = 'detail-file'; file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
-  let take: Take | undefined;
+  const frames = document.createElement('input'), range = document.createElement('label');
+  frames.id = 'detail-frames'; frames.type = 'text'; frames.maxLength = 55;
+  frames.placeholder = 'Auto · 4 poses';
+  range.htmlFor = frames.id;
+  let take: Take | undefined = initial?.take;
   function describe() {
     clear.hidden = !take;
+    frames.value = '';
+    range.textContent = 'Frames 0–' + (FPS*(take?.seconds ?? 4)-1);
     label.textContent = take
       ? 'Saved take · ' + take.seconds + 's · age ' + take.age + ' · seed ' + take.motion.seed + '. This clip uses the file’s cues and dials.'
       : 'Fresh idle · 4s · current age and dials. Load a Studio take to use its timing and gestures.';
@@ -119,11 +129,23 @@ export function motionControls(root: HTMLElement, person: Identity,
   camera.add(new Option('Live viewer camera & light','live'));
   record.onclick = () => void run(() => render(take, camera.value === 'match'));
   describe();
+  if (initial?.frames) frames.value = initial.frames;
   const film = document.createElement('strong');
   film.textContent = 'Detailed clip · 24 fps';
   panel.append(document.createElement('hr'), film, file, label);
   if (canMatch) row(camera);
   row(load, clear, record);
+  if (canMatch) {
+    const poses = button('Detailed poses ZIP');
+    poses.id = 'detail-poses';
+    const hint = document.createElement('p');
+    hint.className = 'take-label';
+    hint.textContent = 'Uses the Studio camera and light. Leave blank to find expressions, or enter up to eight frame numbers separated by commas.';
+    poses.onclick = () => void run(() => render(take,true,frames.value));
+    row(range,frames);
+    row(poses);
+    panel.append(hint);
+  }
   const note = document.createElement('p');
   note.textContent = 'Close this panel to change age or use tools. The detailed ZIP keeps your live dials. Clips are silent.';
   panel.append(note);
@@ -159,5 +181,8 @@ export function motionControls(root: HTMLElement, person: Identity,
   panel.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { show.click(); show.focus(); } };
   root.append(style,show,panel);
   refresh();
-  return { lock(value: boolean) { locked = value; refresh(); } };
+  return {
+    lock(value: boolean) { locked = value; refresh(); },
+    reveal() { if (panel.hidden) show.click(); },
+  };
 }

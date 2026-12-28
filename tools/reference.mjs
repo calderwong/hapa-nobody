@@ -12,6 +12,7 @@ import { castFrom, castDefaults } from '../src/identity/cast.ts';
 import { traitKeys, traitsFrom, trimKeys, UNCUT } from '../src/identity/traits.ts';
 import { NATURAL, dialKeys, STYLES } from '../src/identity/motion.ts';
 import { AXES } from '../src/identity/shape.ts';
+import { portableCredits } from '../src/credit-text.ts';
 import { filename, manifest, sequenceName } from '../src/studio/pack.ts';
 import { portrait, emptySheet, place } from '../src/studio/print.ts';
 import { toOBJ } from '../src/studio/model.ts';
@@ -205,6 +206,8 @@ export async function exportFiles({ r, group, dir, resume, take, frames }, log =
   };
   if (!resume) write(group ? LINEUP_FILE : 'identity.nobody.json', json(group ?? r));
   write('manifest.json', json(metadata));
+  const source = name => readFileSync(new URL('../'+name,import.meta.url),'utf8');
+  write('credits.md',portableCredits(source('NOTICE.md'),source('LICENSE'),source('THIRD_PARTY_NOTICES.md')));
   if (take) write(TAKE_FILE,json(take));
   write('setup.nobody-shots.json', json(group && !take ? lineupSetup(group) : shotSetup(r)));
   const { buildMesh } = await import('./model.mjs');
