@@ -21,7 +21,7 @@ export function performancePath(r: Recipe, full: boolean, samples: DetailedViews
 // separately so a take cannot consume the entire link budget.
 export function readPerformanceLink(hash: string) {
   if (!hash.startsWith('#face1=') || !hash.includes('&')) return { face:readFace(hash) };
-  if (hash.length > 8192) throw Error('The performance link is too long.');
+  if (hash.length > 13312) throw Error('The performance link is too long.');
   const parts = hash.split('&');
   if (parts.length > 3 || !parts[1].startsWith('take1=') ||
       (parts.length === 3 && !parts[2].startsWith('frames='))) throw Error('Invalid performance link.');

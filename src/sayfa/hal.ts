@@ -16,6 +16,7 @@ import type { Kisi } from '../sozlesme/kisi.ts';
 export const PIVOT: V3 = [0, -0.11, -0.02];
 /** Bir karede yüzün içi. Açılar derece, uzunluk mm. Alanlar `HuyCikti`den bire bir dolar. */
 export interface Hal {
+  weather?:{ wind:number; wet:number };
   /** `Bakis` çıktısı: gözler, kapaklar, göz bebeği, kaş. */ goz: BakisCikti;
   /** Baş, dinlenme duruşuna göre, `PIVOT` çevresinde: x adamın soluna (sapma), y yukarı (eğim), z yatma. */ bas: V3; /** Başın yer değiştirmesi, mm. */ basYer: V3;
   /** v: ciğer doluluğu (olağan 0–1), akis: 1/sn (+ alırken), omuz [sol, sağ] ve göğüs yükselmesi, mm. */ nefes: { v: number; akis: number; omuz: [number, number]; gogus: number };
@@ -76,7 +77,7 @@ export class Huylu implements Davranis {
   adim(dt: number, g: HalGirdi): Hal {
     this.olay ??= g.olay; const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)), ses: Hal['ses'] = []; let c!: CanliCikti; for (let i = 0; i < n; i++) { const q: HuyGirdi & { arac?: AracGirdi; isi?: IsiHal } = { isaret: g.isaret, kamera: g.kamera, gorunen: g.gorunen, olay: i ? [] : g.dokun }; if (g.isi) { q.isi = g.isi; q.F = g.F; if (g.arac) q.arac = i ? { ...g.arac, atis: undefined, carpti: undefined } : g.arac; /* atış ve çarpma bir kez */ } c = this.c.adim(dt / n, q); ses.push(...c.huy.ses); }
     const { L, R } = c.goz, { nefes: f } = c.huy, orta = (a: 'ust' | 'alt' | 'altYan' | 'kapali'): number => (L[a] + R[a]) / 2;
-    return { goz: { ...c.bakis, L, R, ust: orta('ust'), alt: orta('alt'), altYan: orta('altYan'), kirpma: orta('kapali'), rp: c.rp }, bas: [c.bas.sapma, c.bas.egim, -c.bas.yatma] /* huyda yatmanın yönü `donus`un tersi */, basYer: c.bas.yer, nefes: { v: f.v, akis: f.akis, omuz: f.omuz, gogus: f.gogus }, c, ses };
+    return { ...(this.reactions?{weather:this.reactions.weather}:{}), goz: { ...c.bakis, L, R, ust: orta('ust'), alt: orta('alt'), altYan: orta('altYan'), kirpma: orta('kapali'), rp: c.rp }, bas: [c.bas.sapma, c.bas.egim, -c.bas.yatma] /* huyda yatmanın yönü `donus`un tersi */, basYer: c.bas.yer, nefes: { v: f.v, akis: f.akis, omuz: f.omuz, gogus: f.gogus }, c, ses };
   }
 }
 export const davranisKur = (kisi: Kisi): Davranis => new Huylu(kisi);

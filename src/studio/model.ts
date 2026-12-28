@@ -8,12 +8,13 @@ export interface Mesh {
   delta: Float32Array[];
   faces: Uint16Array;
   mask: Uint8Array;
+  rims: number[][];
   ao: Uint8Array;
 }
 
 export function decodeMesh(buffer: ArrayBuffer): Mesh {
   const [n, m] = new Uint32Array(buffer, 0, 2);
-  if (!n || n >= 65536 || m % 3 || buffer.byteLength !== 8 + 29 * n + 2 * m)
+  if (!n || n >= 65536 || m % 3 || buffer.byteLength !== 8 + 29 * n + 2 * m + 296)
     throw Error('Invalid preview mesh.');
   const channels = new Int16Array(buffer, 8, 12 * n);
   const poses = Array.from({ length: 4 }, () => new Float32Array(3 * n));
@@ -28,7 +29,10 @@ export function decodeMesh(buffer: ArrayBuffer): Mesh {
   const faces = new Uint16Array(buffer, 8 + 28 * n, m).slice();
   for (let i = 1; i < m; i++) faces[i] += faces[i - 1];
   if (faces.some(i => i >= n)) throw Error('Invalid preview face.');
-  return { rest: poses[0], delta: poses.slice(1), faces, ao: new Uint8Array(buffer, 8 + 28 * n + 2 * m, n).slice(), mask: new Uint8Array(buffer, 8 + 24 * n, 4 * n).slice() };
+  const end = new DataView(buffer,8+29*n+2*m);
+  const rims = Array.from({length:4},(_,i)=>Array.from({length:37},(_,k)=>end.getUint16(2*(i*37+k),true)));
+  if (rims.some(r=>r.some(v=>v>=n))) throw Error('Invalid lash roots.');
+  return { rims, rest: poses[0], delta: poses.slice(1), faces, ao: new Uint8Array(buffer, 8 + 28 * n + 2 * m, n).slice(), mask: new Uint8Array(buffer, 8 + 24 * n, 4 * n).slice() };
 }
 
 export function pose(mesh: Mesh, person: Identity, age: number) {

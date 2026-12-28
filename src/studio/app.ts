@@ -15,6 +15,7 @@ import { TAKE, parseTake } from '../motion/take.ts';
 import { studyCast } from '../motion/study.ts';
 import { compareMotion } from './compare-motion.ts';
 import './motion.css';
+import { growthPanel } from './growth-panel.ts';
 import { dials } from './panels.ts';
 import { addReference } from './measure.ts';
 import { exportDialog, simulationDialog, helpDialog } from './export.ts';
@@ -26,6 +27,7 @@ function start(mesh: Mesh, rig: Rig) {
   const state = new History(preset('Rowan'));
   const current = () => state.value;
   const syncDials = dials(change);
+  const syncGrowth = growthPanel(change,l=>compare(l));
   const syncMotion = motionPanel(change,()=>syncPreview.react());
   const syncPreview = preview(mesh, rig,
     (yaw, pitch, drag) => change(r => Object.assign(r.view, { yaw, pitch }), drag ? 'orbit' : undefined),
@@ -41,6 +43,7 @@ function start(mesh: Mesh, rig: Rig) {
     const r = current();
     syncDials(r, drag);
     syncMotion(r);
+    syncGrowth(r);
     syncPreview(r, drag);
     btn('undo').disabled = !state.canUndo; btn('redo').disabled = !state.canRedo;
   }

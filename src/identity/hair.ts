@@ -1,3 +1,4 @@
+import { profile, STYLES } from './growth.ts';
 import type { Hair } from './recipe.ts';
 import { readGroom, UNCUT, type Groom } from './traits.ts';
 
@@ -15,8 +16,16 @@ export const shades = {
 // separate also preserves the palette function as a one-argument callback.
 export function groomConstant(value?: Groom) {
   const g = value === undefined ? UNCUT : readGroom(value);
-  const controls = [g.scalp, g.stubble, g.brows].map(n => (n / 100).toFixed(3));
-  return 'const HAPA_GROOM = vec3f(' + controls.join(', ') + ');';
+  const controls = [g.care?100:g.scalp,g.care?100:g.stubble,g.brows].map(n => (n / 100).toFixed(3));
+  const regions = profile(g);
+  const vec = (...n:number[])=>'vec4f('+n.map(x=>x.toFixed(4)).join(',')+')';
+  return [
+    'const HAPA_GROOM = vec3f(' + controls.join(', ') + ');',
+    'const HAPA_CARE = '+Boolean(g.care)+';',
+    'const HAPA_CUT = array<vec4f,4>('+regions.map(c=>vec(c.length/100,c.extra,c.line/100,c.density/100)).join(',')+');',
+    'const HAPA_STYLE = array<vec4f,4>('+regions.map(c=>vec(c.gray/100,c.wet/100,c.wind/100,STYLES.indexOf(c.style))).join(',')+');',
+    'const HAPA_CAP = '+vec(...regions.map(c=>c.cap))+';',
+  ].join('\n');
 }
 
 // Only numbers from the closed palette are used in the shader source.

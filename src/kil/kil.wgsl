@@ -2,7 +2,7 @@
 // Ekran uzayı: x sağ, y aşağı, piksel; z = kameradan ileri doğru uzaklık (m). Üstüne KAPSAMA_WGSL, `gor` işlevi ve deri derinliği okuması (`deriz`, `derinCik`; kil.ts) eklenir.
 struct Tel { ucgen: u32, agirlik: u32, yon: u32, aci: u32, boy: u32, egri: u32, pigment: u32, tur: u32, ilk: u32, alan: u32, sira: u32, kume: u32 }
 struct Isik { m: vec3f, yay: f32, E: vec3f, d2: f32 } // merkez, açısal boy²/12; ışıma × katı açı (başta), uzaklık²
-struct Kare { goz: vec3f, odak: f32, sag: vec3f, w: f32, ust: vec3f, h: f32, ileri: vec3f, z0: f32, tel: u32, parca: u32, nokta: u32, isik: u32, deri: vec3f, mm: f32, /** izdüşüm merkezi, piksel: titretme ve mercek kayması buraya girer */ orta: vec2f, /** x: 1 ise katman silinmez (sınama okuyacak), eksiyse yüzün kenarındaki ayva tüyü o kadar incelir (kil.ts siluetTuyu); y: uzaklık düzeyi eşiğinin çarpanı (portre 1, canlı 1,25) */ _a: vec2f, sh: array<vec4f, 9>, isiklar: array<Isik, 4> }
+struct Kare { goz: vec3f, odak: f32, sag: vec3f, w: f32, ust: vec3f, h: f32, ileri: vec3f, z0: f32, tel: u32, parca: u32, nokta: u32, isik: u32, deri: vec3f, mm: f32, /** izdüşüm merkezi, piksel: titretme ve mercek kayması buraya girer */ orta: vec2f, /** x: 1 ise katman silinmez (sınama okuyacak), eksiyse yüzün kenarındaki ayva tüyü o kadar incelir (kil.ts siluetTuyu); y: uzaklık düzeyi eşiğinin çarpanı (portre 1, canlı 1,25) */ _a: vec2f, sh: array<vec4f, 9>, isiklar: array<Isik, 4>, groomTime:vec4f }
 @group(0) @binding(0) var<uniform> K: Kare;
 @group(0) @binding(1) var<storage, read> teller: array<Tel>;
 @group(0) @binding(2) var<storage, read> bilgi: array<u32>;
@@ -149,9 +149,49 @@ fn sakal90(a: Tel, i: u32, b: u32, x0: f32) -> Tel { let x = x0 * (2.0 - x0); /*
 /** ERGEN: tel kendi çıkış yaşında (yas.ts `cikis`) uzar; önce ince, kahverengi, yatık ve yumuşak, 24'e dek kalınlaşıp koyulaşır, kısalır. Köşede daha koyu. 24'te satırın kendisi. */
 const ERGEN = vec4f(0.52, 1.5, 0.75, 0.15); /* kalınlık, bıyığın boyu, boya (koyu, ılık) */
 fn ergen(a: Tel, yas: f32) -> Tel { var r = a; let c = unpack4x8unorm(r.ilk); let g = smoothstep(0.0, 1.5, yas - 8.0 - 16.0 * c.x); let ol = smoothstep(13.5, 23.5, yas); let u = rast(r.tur >> 16u); yPay *= g; let br = unpack2x16float(r.boy); let kb = (0.3 + 0.7 * g) * mix(mix(1.1, ERGEN.y, c.y), 1.0, ol); r.boy = pack2x16float(vec2f(br.x * kb, br.y * sqrt(g) * mix(ERGEN.x + 0.1 * c.z, 1.0, ol))); r.egri = pack2x16float(unpack2x16float(r.egri) / kb); let ac = unpack2x16float(r.aci); r.aci = pack2x16float(vec2f(ac.x * mix(0.7, 1.0, ol), ac.y)); let p = unpack2x16float(r.pigment); r.pigment = pack2x16float(mix(vec2f(select(ERGEN.z + 0.4 * u + 0.5 * c.z, 0.4 + 0.3 * u, p.x < 0.16), ERGEN.w), p, ol)); if (r.kume == 7u && u > ol) { r.kume = 2u; } return r; } /* soluk ve ucu parlak tel ergende ak kırıntı gibi duruyordu */
-// Groom the existing age-selected strands. Never touch the lashes, change
-// strand counts, or lengthen the source segment list. A clean shave keeps
-// the original skin and follicle maps. Tone still affects scalp and brows.
+// The schedule is evaluated once in TypeScript, keeping camera samples,
+// stills and takes on the same week's cut. Positions are head-local mm.
+fn groomEdge(kind:u32,p:vec3f) -> f32 {
+  let index = min(kind,3u);
+  let line = HAPA_CUT[index].z;
+  let style = HAPA_STYLE[index].w;
+  let x = abs(p.x);
+  var edge = 1.0;
+  if (kind==0u && p.z>0.0) {
+    let temples = saturate((x-21.0)/44.0);
+    let d = p.y-(68.0-32.0*temples*temples);
+    edge = select(1.0-line*0.46*saturate(1.0-d/25.0),
+      1.0-smoothstep(0.0,25.0,p.z)*smoothstep(0.0,9.0,line*35.0-d)*saturate(line*4.0),line>0.0);
+  } else if (kind==1u) {
+    let lip = saturate((p.y+44.0)/5.0)*saturate((34.0-x)/6.0);
+    if (style==6.0) { edge=saturate((35.0-x)/8.0); }
+    if (style==7.0) { edge=lip; }
+    if (style==8.0) { edge=smoothstep(0.0,17.0,-p.y-38.0+(x-30.0)*0.45)*(1.0-lip); }
+    edge*=select(1.0-line*0.39,
+      1.0-smoothstep(0.0,9.0,p.y+23.0+line*32.0)*saturate(line*4.0)*(1.0-lip),line>0.0);
+  } else if (kind>=2u) {
+    edge=select(1.0-line*0.44,1.0-smoothstep(0.0,6.0,x-49.0+line*21.0)*saturate(line*4.0),line>0.0);
+  }
+  return edge*HAPA_CUT[index].w;
+}
+
+fn groomDirection(kind:u32,p:vec3f,N:vec3f,T:vec3f) -> vec3f {
+  let style = HAPA_STYLE[min(kind,3u)];
+  var comb = vec3f(0.0);
+  if (kind==0u) {
+    let top = smoothstep(37.0,82.0,p.y);
+    if (style.w==2.0) { comb=vec3f(-1.8,0.12,-0.2)*top; }
+    if (style.w==3.0) { comb=vec3f(1.9*sign(p.x),-0.38,0.2)*top; }
+    if (style.w==4.0) { comb=vec3f(0.0,1.45,-0.19)*top; }
+    if (style.w==5.0) { comb=vec3f(0.0,-1.2,2.8)*top*smoothstep(-20.0,20.0,p.z); }
+  }
+  let w = (durus()*vec4f(comb,0.0)).xyz;
+  let lift = select(0.0,0.42,kind==0u && style.w==4.0)-style.y*max(0.0,dot(N,T))*0.56;
+  let d = T+w-N*dot(w,N)+lift*N;
+  return d/max(length(d),0.001);
+}
+
+// Use only the existing age-selected follicles and segment pool.
 fn telAl(i: u32) -> Tel {
   var strand = baseStrand(i);
   let kind = strand.tur & 255u;
@@ -168,12 +208,20 @@ fn telAl(i: u32) -> Tel {
       }
     }
   }
-  if (HAPA_HAIR.x < 0.0) { return strand; }
-  if (kind == 0u || kind == 2u) {
+  if (HAPA_HAIR.x >= 0.0 && (kind == 0u || kind == 2u)) {
     let p = unpack2x16float(strand.pigment);
     let amount = smoothstep(0.035, 0.18, p.x) * select(0.70, 0.97, kind == 0u);
     let absorption = HAPA_HAIR * (0.72 + 0.56 * rast(i * 7u + 119u));
     strand.pigment = pack2x16float(mix(p, absorption, amount));
+  }
+  if ((HAPA_CARE || K.groomTime.z>0.0) && kind<5u) {
+    let index = min(kind,3u);
+    let cut = HAPA_CUT[index];
+    let style = HAPA_STYLE[index];
+    let silver = rast(i*37u+433u)<style.x;
+    let pigment = select(unpack2x16float(strand.pigment),vec2f(0.039,-0.052),silver);
+    strand.pigment = pack2x16float(pigment*(1.0+0.54*max(style.y,K.groomTime.z)));
+    if (cut.w==0.0 || (cut.x==0.0 && cut.y==0.0)) { yPay=0.0; }
   }
   return strand;
 }
@@ -223,10 +271,32 @@ fn kirpikKapali(kp: f32, i: u32, T: vec3f, K0: vec3f, y58: f32 /* 58'in payı: a
   let N = normalize((1.0 - b.x - b.y) * n3(ia) + b.x * n3(ib) + b.y * n3(ic)); let y = unpack2x16snorm(q.yon); var h = y.x * e1 + y.y * e2; h = normalize(h - dot(h, N) * N); let kok0 = p0 + b.x * e1 + b.y * e2;
   let A = unpack2x16float(q.aci); var BR = unpack2x16float(q.boy); var E = unpack2x16float(q.egri); let S = unpack2x16float(q.alan); let ust16 = select(0u, q.sira >> 16u, tur == 0u); let gencMi = genclik() > 0.0; let kirK = select(0.0, kirPay(), tur == 0u); let kirY = basYeri(kok0); if (kirK > 0.0) { let kb = kirK * smoothstep(-34.0, -48.0, kirY.x) * smoothstep(0.0, 25.0, kirY.y); BR *= mix(vec2f(1.0), vec2f(KIRTEL.w, KIRINCE), kb); } var ow = 0.0; var onf = 0.0; var onR = 0.0;
   if (ust16 > 0x0fffu && ust16 < 0x8000u && !gencMi) { /* ön saç ve tepe: tutam.ts onKod */ ow = f32(ust16 >> 12u) / 7.0 * (1.0 - saturate(-8.0 * unpack2x16float(q.kume).x)); onf = f32((ust16 >> 10u) & 3u) / 3.0; let y9 = yasliPay(); let bk = (ust16 >> 6u) & 15u; if (bk == 0u) { BR.y *= 1.0 - ow; } else { BR.x = mix(BR.x, 1.2 + 0.3 * f32(bk) * mix(1.0, 2.2, y9), ow); } BR.y *= mix(1.0, mix(ONC.x, ONC.y, onf), ow); E = mix(E, vec2f(mix(0.5, 0.15, y9) * E.x, (ONC.z + ONC.w * rast(toh + 41u)) * mix(mix(0.4, 0.3, y9), 1.0, onf)), ow); let da = ow * (f32(i32(ust16 & 63u) - 64 * i32((ust16 & 63u) >> 5u)) * 0.0981748 - 0.0005 * E.y * BR.x); h = cos(da) * h + sin(da) * cross(N, h); }
+  let zone = min(tur,3u);
+  let style = HAPA_STYLE[zone];
+  let change = HAPA_CARE && tur<5u;
+  if (change) {
+    let cut = HAPA_CUT[zone];
+    let fade = select(1.0,0.15+0.85*smoothstep(30.0,96.0,kirY.y),tur==0u && style.w==1.0);
+    let len = min(HAPA_CAP[zone],BR.x*cut.x+cut.y*(0.79+0.21*rast(toh+87u)))*fade;
+    let edge = groomEdge(tur,kirY);
+    E *= min(1.0,BR.x/max(0.01,len));
+    BR = vec2f(max(len,0.01),BR.y*edge*smoothstep(0.0,0.3,len));
+  }
   let L = BR.x * 1e-3; var r0 = BR.y * 1e-6; var tw = 0.0; var tA = TUT58A; var tB = TUT58B; var tI = TUTILIK58; var tP = 1e-6; /* tele düşen en parlak ışık (fener de) */
   if (ust16 > 0x7fffu && !gencMi) { let y9 = yasliPay(); let y5 = ortPay(); tA = mix(mix(TUT58A, TUT58YA, y5), TUT90A * vec4f(mix(ARKA90.x, ARKA90.y, smoothstep(-30.0, 0.0, kirY.z)), 1.0, 1.0, 1.0), y9); tB = mix(mix(TUT58B, TUT58YB, y5), TUT90B, y9); tI = mix(TUTILIK58, TUTILIK90, y9); { let y9k = y9 * smoothstep(-20.0, -45.0, kirY.x); tA = mix(tA, ISIK90A, y9k); tB.x = mix(tB.x, ISIK90B, y9k); } if (kirK > 0.0) { let kk = kirK * smoothstep(-20.0, -45.0, kirY.x); tA = mix(tA, vec4f(tA.x * KIRTEL.x * mix(1.0, SAG58, y5 * (1.0 - y9)), tA.y * KIR.z, KIRTEL.z, tA.w * KIR.z), kk); tB.x = mix(tB.x, KIRTEL.y, kk); } for (var l = 0u; l < K.isik; l++) { let d = K.isiklar[l].m - kok0; tP = max(tP, dot(K.isiklar[l].E, vec3f(0.2126, 0.7152, 0.0722)) * K.isiklar[l].d2 / dot(d, d)); } if (tur == 0u) { tA.x *= 1.0 - ARA66 * smoothstep(58.0, 66.0, bitcast<f32>(teller[arrayLength(&teller) - 1u].egri)) * (1.0 - y9); } let sk = sikligi(tur, S.y, BR.x); tw = f32((ust16 >> 12u) & 7u) / 7.0 * mix(smoothstep(0.35, 0.8, sk), smoothstep(0.03, 0.15, sk), y9) * (1.0 - saturate(-8.0 * unpack2x16float(q.kume).x)); h = normalize(h + tw * tB.w * 1.6 * (f32((ust16 >> 4u) & 15u) / 7.5 - 1.0) / max(BR.x * cos(A.x), 1.0) * cross(N, h)); } if (tur == 1u && S.y <= 0.0 && A.y > 0.0) { let b8 = A.y / 0.002; r0 *= mix(1.0 / ((1.0 + 2.3 * b8) * (1.0 + 0.8 * b8)), 1.0, 1.0 - smoothstep(log(225.0), log(350.0), log(yakV()))); } /* çocuğun yanak tüyü ev bakışında eski örtmesinde */ var kok = kok0 + N * A.y * 1e-3; if (tur == 3u && S.x < 0.0) { let y_ = durus()[1].xyz; let g_ = floor(-0.5 * S.x); kok += (y_ - dot(y_, N) * N) * mix(7.0e-4, 4.0e-4, (g_ - 9.0 * floor(g_ / 9.0)) / 8.0) * (-S.x - 2.0 * g_); } /* 58 dışı: kökler kenarın 0,5 mm üstünde, altında kapağın kendi kenarı görünür */
   // Sıkışan deride kıl dikleşir, gerilende yatar.
-  let te = A.x + select(0.436, 0.0, tur == 3u || tur == 4u) * clamp(1.0 - sqrt(length(cross(e1, e2))) * 1e3 / S.x, -0.3, 0.5); var T0 = cos(te) * h + sin(te) * N; let Bn = -sin(te) * h + cos(te) * N; let esk = tur == 2u && E.x > 0.0; /* S kıvrımlı kaş teli: yarısından sonra kıvrım ters döner */ var KK = select(E.x, -E.x, esk) * Bn + E.y * cross(N, h); if ((tur == 3u || tur == 4u) && S.x < 0.0) { let q_ = kirpikYon(-S.x, durus(), kok0, tur == 4u, i, max(L, 1e-3), T0, KK, S.y); T0 = q_[0]; KK = q_[1]; } if (tur == 3u) { let kx = 1e3 * (transpose(durus()) * vec4f(kok0 - durus()[3].xyz, 0.0)).x; let ko = select(KAPAKORTA.zw, KAPAKORTA.xy, kx > 0.0); let kp = 1.0 - smoothstep(1.0, 6.0, 1e3 * distance(v3(ko.x), v3(ko.y))); if (kp > 0.0) { let q_ = kirpikKapali(kp, i, T0, KK, clamp(1.0 + S.x, 0.0, 1.0), kx); T0 = q_[0]; KK = q_[1]; r0 *= 1.0 + 0.9 * kp * (1.0 - 0.085 * min(floor(max(-0.5 * S.x, 0.0)), 8.0) /* gençlik, sekizde bir: gencin teli zaten kalın, kapalı gözde siyah tarak oluyordu; 58de çarpan 1 */); } } let k = max(length(KK), 1e-3); let U = KK / k;
+  let te = A.x + select(0.436, 0.0, tur == 3u || tur == 4u) * clamp(1.0 - sqrt(length(cross(e1, e2))) * 1e3 / S.x, -0.3, 0.5); var T0 = cos(te) * h + sin(te) * N; let Bn = -sin(te) * h + cos(te) * N; let esk = tur == 2u && E.x > 0.0; /* S kıvrımlı kaş teli: yarısından sonra kıvrım ters döner */ var KK = select(E.x, -E.x, esk) * Bn + E.y * cross(N, h); if ((tur == 3u || tur == 4u) && S.x < 0.0) { let q_ = kirpikYon(-S.x, durus(), kok0, tur == 4u, i, max(L, 1e-3), T0, KK, S.y); T0 = q_[0]; KK = q_[1]; } if (tur == 3u) { let kx = 1e3 * (transpose(durus()) * vec4f(kok0 - durus()[3].xyz, 0.0)).x; let ko = select(KAPAKORTA.zw, KAPAKORTA.xy, kx > 0.0); let kp = 1.0 - smoothstep(1.0, 6.0, 1e3 * distance(v3(ko.x), v3(ko.y))); if (kp > 0.0) { let q_ = kirpikKapali(kp, i, T0, KK, clamp(1.0 + S.x, 0.0, 1.0), kx); T0 = q_[0]; KK = q_[1]; r0 *= 1.0 + 0.9 * kp * (1.0 - 0.085 * min(floor(max(-0.5 * S.x, 0.0)), 8.0) /* gençlik, sekizde bir: gencin teli zaten kalın, kapalı gözde siyah tarak oluyordu; 58de çarpan 1 */); } }
+  var bend = vec3f(0.0);
+  if (change || (tur<5u && abs(K.groomTime.y)>0.0)) {
+    T0 = groomDirection(tur,kirY,N,T0);
+    KK -= dot(KK,T0)*T0;
+    let gust = 0.75+0.15*sin(3.2*K.groomTime.x)+0.10*sin(7.5*K.groomTime.x+0.67);
+    let wind = clamp(style.z+K.groomTime.y,-1.0,1.0)*gust*select(select(0.25,0.48,tur==1u),0.94,tur==0u)*(1.0-0.5*style.y);
+    let drop = select(0.0,smoothstep(4.0,26.0,BR.x)*(0.18+style.y*0.11),tur<2u);
+    bend = durus()[0].xyz*wind-vec3f(0.0,drop,0.0);
+    bend -= min(0.0,dot(bend,N))*N;
+  }
+  let k = max(length(KK), 1e-3); let U = KK / k;
   let V0 = normalize(K.goz - kok); let zk = dot(kok - K.goz, K.ileri); let dpx = 2.0 * r0 * K.odak / zk; let n0 = K.nokta; let kirpik = tur == 3u || tur == 4u; let ek0 = ekran(kok); let pay0 = L * K.odak / zk + 24.0; let disari = ek0.x < -pay0 || ek0.y < -pay0 || ek0.x > K.w + pay0 || ek0.y > K.h + pay0;
   if ((dot(N, V0) < -0.25 && !kirpik) || zk < 0.02 || disari || r0 <= 0.0 /* o yaşta yok (yas.ts) */ || yPay <= 0.0) { nokta[2u * n0 + 2u * i] = nokYaz(vec4f(0, 0, 1, 0)); nokta[2u * n0 + 2u * i + 1u] = nokYaz(vec4f(0, 0, 1, 0)); telKare[i] = vec4u(bitcast<vec3u>(N), 0u); return; }
   // Uzaklık düzeyi: listenin başı kalır, kalanlar kalınlaşır (n·L·d korunur).
@@ -240,6 +310,11 @@ fn kirpikKapali(kp: f32, i: u32, T: vec3f, K0: vec3f, y58: f32 /* 58'in payı: a
   var ucI = vec3f(0.0); let gs = gencSakal(tur, q.kume); if (gs > 0.0) { let ke = gs * (1.0 - smoothstep(0.1, 0.5, dot(N, V0))); if (ke > 0.0) { var E = shE(N); for (var l = 0u; l < K.isik; l++) { let d = K.isiklar[l].m - kok0; let r2 = dot(d, d); E += K.isiklar[l].E * K.isiklar[l].d2 / r2 * max(0.75 * dot(N, d) / sqrt(r2) + 0.25, 0.0) * go[l]; } ucI = SAKALUC * ke * E * K.deri / PI; } }
   let acik58 = tur == 2u && q.kume == 0u && pig.x < 0.18 && dot(durus()[0].xyz, kok0 - durus()[3].xyz) > 0.0; /* 58'in gölgedeki kaşında açık ve ak teller ışık tutar (yakın göz hedefi) */ for (var j = 0u; j < mk; j++) {
     let t = (yA + f32(j)) / bol; let s = select(L * t, -0.0003 * clamp(1.33 - K.mm / 0.3, 0.0, 1.0), j == 0u && yA == 0.0); let c = cos(k * s); let sn = sin(k * s); var P = kok + sn / k * T0 + (1.0 - c) / k * U; var T = normalize(c * T0 + sn * U); if (esk && t > 0.45) { let a1 = k * 0.45 * L; let a2 = 1.25 * k * (t - 0.45) * L; let k2 = 1.25 * k; let T1 = cos(a1) * T0 + sin(a1) * U; let U1 = sin(a1) * T0 - cos(a1) * U; P = kok + sin(a1) / k * T0 + (1.0 - cos(a1)) / k * U + sin(a2) / k2 * T1 + (1.0 - cos(a2)) / k2 * U1; T = normalize(cos(a2) * T1 + sin(a2) * U1); } let V = normalize(K.goz - P); if (dalgali) { T = normalize(T + 4.0 * dalgaPay(q.tur, j) * cross(T, V)); } /* ışık telin o yerdeki gerçek yönünü görür: dalga boyunca parlar, söner */ let psi = psi0 + s * 1e3 * select(0.4, 0.7, tur == 1u);
+    if (change || (tur<5u && abs(K.groomTime.y)>0.0)) {
+      P += L*t*t*bend;
+      let tangent = T+2.0*t*bend;
+      T = tangent/max(0.001,length(tangent));
+    }
     let r = r0 * yaricapi(tur, t) * select(1.0, mix(0.4, 1.0, smoothstep(0.0, select(0.5, 0.35, yT), t * BR.x)), akS > 0.0) /* ak telin dibi derinin içinde kaybolur */ * select(1.0, select((1.0 - 0.45 * t * t) / (1.0 - 0.72 * t * t), mix(1.0 - 0.45 * t * t, select(1.12 * (1.0 - 0.88 * pow(max(t, 0.0), 1.5)), 1.0 - 0.55 * pow(max(t, 0.0), 7.0), yT) /* 24, yakında: boyunca aynı kalınlık, yalnız ucu incelir; iğ gibi duruyordu */, gs) / (1.0 - 0.72 * t * t), gs > 0.0) /* genç: dibi kalın ve net, ucu incelir */, tur == 1u && ak < 0.5) /* koyu sakal teli uca dek seçilir (ölçülen boyu fotoğraftan kısaydı) */ * select(1.0, select(mix(select(0.55, 0.8, gs > 0.0), 1.0, smoothstep(0.0, select(0.8, 0.25, gs > 0.0), t * BR.x)), select(1.0, mix(0.72, 1.0, smoothstep(0.0, 0.3, t * BR.x)), ak < 0.5 && gs <= 0.0), tur == 1u), yT) /* yakın biçim deriden incelerek çıkar, kesik çubuk gibi başlamaz */ * select(1.0, sqrt(kare2(yasa * sin(psi)) + kare2(cos(psi) / yasa)), tur < 2u); let e = ekran(P); let rp = r * select(1.0, 1.0 - mix(max(0.6 * yasliPay(), 0.45 * ortPay() * (1.0 - yasliPay())), 0.7, gencSac) * t * t * t, tur == 0u) /* genç saçın ucu sivrilir; 58'de sözcük 11 sıfırdır */ * pay * K.odak / e.z; let simdi = vec4f(e, rp); nokta[q.ilk + j] = nokYaz(simdi); if (j > 0u) { dilimYay(parca0 + j - 1u, onceki, simdi, false, j == mk - 1u && bitis, true); } onceki = simdi;
     let pd = select(0.41, 0.67, j == 0u || j == mk - 1u) / bol; /* parıltının tepesi iki nokta arasına düşünce kayboluyordu: noktanın payına düşen aralığın ortalaması */
     let gkk = select(0.0, min(floor(-0.5 * min(S.x, 0.0)), 8.0) / 8.0, kirpik); /* 8 ve 24: kirpiğin boyası uca dek koyu; açılan ucun içinden geçen kenar ışığı turuncu yanıyordu. 58 ve 90da 0 */ var tutI = vec3f(tutamIsik(ort, toh, q.ucgen)); if (tw > 0.0) { tutI = mix(tutI, tutamli(ust16, max(t, 0.0), toh, tA, tB, tI), tw); } var isi = telIsik(P, T, V, N, max(t, 0.0) * ustu, sa * select(boyTonu(tur, t), mix(boyTonu(tur, t), select(1.15, 1.8, tur == 4u), gkk), gkk > 0.0) * select(mix(1.3, 1.0, yandan), mix(0.65, 1.0, yandan), tur == 3u), ak, nL, H, go, -2.0, 0.0) * 0.5 * (parilti(tur, ak, toh, max(t - pd, 0.0)) + parilti(tur, ak, toh, min(t + pd, 1.0))) * dipGolge(t * ustu, ort) * gencDip(tur, t) * kiris * tutI * select(kilAgzi(tur, t * BR.x), mix(kilAgzi(tur, t * BR.x), select(1.0, mix(0.7, 1.9, max(t, 0.0)), ak < 0.5), gs), gs > 0.0) /* yakında kılın ağzı gölgeli: tel derinin üstüne konmuş gibi durmasın */ * select(vec3f(1.0), mix(vec3f(0.78, 0.82, 0.9), vec3f(1.07, 0.97, 0.95), smoothstep(0.05, 0.4, dot(N, V))), tur == 1u && ak > 0.5) /* ince ak tel deriden seken pembe ışığı geçirir (yanakta a* 2 eksikti); yüzün kenarında arkadan gelen ışık nötr */ * select(1.0, mix(1.4 - 0.05 * min(floor(-0.5 * min(S.x, 0.0)), 8.0) /* 8 ve 24: kenar lambasında sarı yanıyordu */, 1.0, yandan), tur == 3u) * mix(vec3f(1.0), vec3f(1.02, 0.76, 0.62), select(0.0, min(floor(-0.5 * S.x), 8.0) / 8.0, tur == 3u)); /* arkadan ışık alan kirpik kahve yanar; 8 ve 24 gölgede gri değil koyu kahve */ isi *= sakalTon(tur, q.kume, ak, P) * kenarTuy(tur, q.kume, dot(N, V)); if (tur == 1u && S.y <= 0.0 && A.y > 0.0) { isi *= mix(vec3f(1.0), vec3f(1.3, 1.45, 1.7), min(1.0, A.y / 0.002) * (1.0 - smoothstep(log(225.0), log(350.0), log(yakV())))); } /* çocuğun yanak tüyü yakında açık: bal rengi gölgede turuncu çizik oluyordu */ if (tur == 2u && ak > 0.5 && q.kume != 0u) { let ku = unpack2x16float(q.kume); if (ku.x < -0.2 && ku.y == 0.0) { isi *= select(vec3f(1.35, 1.28, 1.15) /* ışıktaki kaş: ak tel parlak deride seçilmiyordu */, vec3f(1.7, 1.6, 1.46), ku.x < -0.5); } } /* 90'ın gölgedeki kaşında uzun ak tel (kasAk): gri kalıyordu, hedefte fildişi parlar */ if (acik58) { isi *= ACIK58; } if (gkk > 0.0 && tur == 4u) { isi = mix(isi, 0.6 * dot(isi, vec3f(0.2126, 0.7152, 0.0722)) * vec3f(1.42, 0.92, 0.62), 0.85 * gkk); } if (q.kume == 7u && tur == 1u) { let ps = rast(toh + 91u); for (var l = 0u; l < K.isik; l++) { let d = K.isiklar[l].m - P; let r2 = dot(d, d); let w = d / sqrt(r2); let sh = dot(T, normalize(w + V)); isi += K.isiklar[l].E * K.isiklar[l].d2 / r2 * go[l] * gs * UCPARLA * select(1.0, mix(0.4, 1.0, yakX()), yT) * clamp(2.0 * dpx - 0.14, 0.12, 1.0) /* pikselden ince telin ucu uzakta söner: canlıda dudak altı ak kırıntı doluyordu */ * (0.25 + ps * ps) * smoothstep(-0.45, 0.3, dot(N, w)) * exp(-kare2(sh / 0.3)) * smoothstep(0.3, 0.75, t) * vec3f(1.05, 0.9, 0.62); } } /* ışığı alan koyu kılın ucu altın-ak yanar: ayrı ak tel değil */ if (ow > 0.0) { let v = smoothstep(ONU.y, ONU.z, t); isi = mix(isi, vec3f(dot(isi, vec3f(0.2126, 0.7152, 0.0722))), 0.55 * ow); isi = isi * mix(vec3f(1.0), mix(ONU.x, 1.0, v) * mix(ONK.z, ONK.x, onf) * ONRENK, ow) + ow * (1.0 - ONK.y * onf) * v * ONU.w * onR * 2.0 * smoothstep(ONK.w, 1.0, rast(toh + 33u)) * vec3f(1.05, 1.0, 0.91); } if (tw > 0.0) { let qy = 3.1416 * dot(isi, vec3f(0.2126, 0.7152, 0.0722)) / (tP * mix(mix(1.0, TAV58, ortPay()), 2.2, yasliPay())); isi *= mix(1.0, min(1.0, (TUTAVAN.x + TUTAVAN.y * (1.0 - exp(-max(qy - TUTAVAN.x, 0.0) / TUTAVAN.y))) / max(qy, 1e-6)), tw); } if (kirK > 0.0) { isi = kirTon(isi, kirY, kirK, t, rast(toh + 33u)); } if (ust16 > 0u && gencMi) { isi = derin24(ust16, isi, P, T, V, kok0, N, go, t); } if (gencSac > 0.0) { /* ÇOCUĞUN SAÇI mat: tek telin parlaklığı yumuşakça doyar (24'ün tavanı derin24'te). Kulağın üstünde ve tepede altın-gümüş tutamlar vardı */ let lw = vec3f(0.2126, 0.7152, 0.0722); var q8 = 3.1416 * dot(isi, lw) / max(dot(lw, K.isiklar[0].E), 1e-6); if (tur == 0u) { let sk = mix(1.0, yanSik(q8, YAN8, 0.21, N, V), gencSac * (1.0 - f32(select(0u, ust16, gencMi) & 31u) / 31.0) * smoothstep(0.75, 0.1, N.y)); isi = yanRenk(isi, sk); q8 *= sk; } let tv = TAVAN8 * mix(2.2, 1.0, smoothstep(0.06, 0.2, 1000.0 * zk / K.odak)) * (1.0 + mix(0.35, 1.3, smoothstep(0.30, 0.12, 1000.0 * zk / K.odak)) * smoothstep(0.9, 0.5, N.y) * f32(tur == 0u) * smoothstep(0.178, 0.167, unpack2x16float(q.pigment).x)) /* yan saçta öbeğin sırtındaki tek tük parlak tel (yas.ts YTL); evden bakınca ak kurtçuk gibi seçiliyordu: uzakta ve tepede tavan iner */; isi *= mix(1.0, min(1.0, (tv.x + tv.y * (1.0 - exp(-max(q8 - tv.x, 0.0) / tv.y))) / max(q8, 1e-6)), gencSac * (1.0 - f32(select(0u, ust16, gencMi) & 31u) / 31.0)); if (tur == 0u && gencMi && (q.sira >> 26u) > 0u) { isi *= mix(1.0, f32(q.sira >> 26u) / 20.0, gencSac * (1.0 - f32(select(0u, ust16, gencMi) & 31u) / 31.0)); let pg = unpack2x16float(q.pigment); isi *= mix(vec3f(1.0), SARI, gencSac * smoothstep(0.0, 0.12, pg.y) * smoothstep(0.7, 0.5, pg.x)); } /* 8: öbeğin açıklığı (yas.ts YOBT) sıkışmadan sonra gelir */ } if (tur == 0u && ak > 0.5 && yasliPay() > 0.0) { isi = mix(isi, telTonu(isi, LOS90, PAR90, GEC90, kirY.x), yasliPay()); } if (tw > 0.0 && ortPay() > 0.0) { isi = mix(isi, telTonu(isi, LOS58, PAR58, GEC58, kirY.x), tw * ortPay() * (1.0 - yasliPay())); } if (ucI.r > 0.0) { isi += ucI * smoothstep(0.1, 0.9, t); } renk[q.ilk + j] = vec2u(pack2x16float(isi.rg), pack2x16float(vec2f(isi.b, t)));

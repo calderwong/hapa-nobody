@@ -11,6 +11,8 @@ import { parseTake, takeFor } from '../src/motion/take.ts';
 import { posePlan, POSE_SCHEMA, TAKE_FILE } from '../src/motion/poses.ts';
 import { castFrom, castDefaults } from '../src/identity/cast.ts';
 import { traitKeys, traitsFrom, trimKeys, UNCUT } from '../src/identity/traits.ts';
+import { fields, readCare, record } from '../src/identity/growth.ts';
+import { timeline, weekLineup } from '../src/identity/weeks.ts';
 import { NATURAL, dialKeys, STYLES } from '../src/identity/motion.ts';
 import { AXES } from '../src/identity/shape.ts';
 import { CURVES_FILE, motionCurves } from '../src/motion/curves.ts';
@@ -56,6 +58,9 @@ Optional overrides
   --iris hazel|brown|blue|green    --pigment -100..100    --flush -100..100
   --hair natural|ebony|chestnut|copper|blond|silver
   --traits KEY=VALUE,...   temple,arch,tip,malar,angle,chinWidth,ears (-100 to +100)
+  --week N                 Groom at week 0..12
+  --cut WEEK:ZONE:SETTINGS  Repeat to set a cut. E.g. --cut 3:scalp:length=60,style=fade
+  --weeks LIST             Compare the same identity at 2..5 distinct weeks
   --groom KEY=VALUE,...    scalp (8..140),stubble (0..160),brows (35..135)
   --style NAME             Natural, Listening, Curious, Restless or Reserved
   --motion KEY=VALUE,...   seed,offset,activity,expression,movement,blinks,breath,attention,warmth
@@ -96,10 +101,10 @@ function resumeMotion(dir) {
 }
 
 export function options(args) {
-  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush','hair','traits','groom','motion','style','reaction','take','frames','cast-seed','spread','keep','samples','quality',
+  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush','hair','traits','groom','week','weeks','motion','style','reaction','take','frames','cast-seed','spread','keep','samples','quality',
     'age','yaw','pitch','zoom','lens','light','elevation','fill','finish','background','layout','angles','ages','count','size','labels'];
   const { values: v } = parseArgs({ args, options: { ...Object.fromEntries(names.map(k => [k, { type: 'string' }])),
-    compare: { type: 'string', multiple: true }, turns: { type: 'boolean' }, 'own-ages': { type: 'boolean' },
+    cut: { type: 'string', multiple: true }, compare: { type: 'string', multiple: true }, turns: { type: 'boolean' }, 'own-ages': { type: 'boolean' },
     duplicate: { type: 'boolean' }, check: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
   if (v.help || !args.length) return;
   if (v.resume) {
@@ -132,6 +137,8 @@ export function options(args) {
   if (v.compare && (v.compare.length > 4 || existing)) throw Error('Compare one identity with up to four other individual recipes.');
   if ((v.compare || existing || cast) && ['ages','layout','count'].some(k => v[k] !== undefined))
     throw Error('Choose --turns and --angles for a lineup. Other sheet layouts apply to single identities.');
+  if (v.weeks!==undefined && (existing || v.week!==undefined || v.compare || cast || v.turns || v['own-ages'] || v.layout || v.ages || v.count))
+    throw Error('Choose --weeks with one identity and no other lineup or layout.');
   let r = existing ? existing.members[0] : source;
   if (v.setup !== undefined) r = applySetup(r, readRecipe(v.setup, parseSetup));
   if (v.duplicate) r.id = newId();
@@ -172,6 +179,22 @@ export function options(args) {
     if (!['yes', 'no'].includes(v.labels)) throw Error('Labels must be yes or no.');
     r.sheet.labels = v.labels === 'yes';
   }
+  if (v.cut || v.week!==undefined) {
+    let plan = timeline(r);
+    for (const spec of v.cut ?? []) {
+      const [at,zone,settings,...rest]=spec.split(':');
+      if (rest.length || !settings) throw Error('Use --cut WEEK:ZONE:SETTINGS.');
+      const patch={};
+      for (const term of settings.split(',')) {
+        const [key,x,...extra] = term.split('=');
+        if (!x || extra.length || Object.hasOwn(patch,key) || !(fields.includes(key) || key==='style'))
+          throw Error('Invalid grooming change.');
+        patch[key] = key==='style' ? x : integer(x);
+      }
+      plan = record({...plan,week:integer(at)},zone,patch);
+    }
+    r.groom.care=readCare({...plan,week:v.week!==undefined?integer(v.week):plan.week});
+  }
   if (v.reaction!==undefined) {
     const layers = v.reaction.split(',').map((item,i)=>{
       const [name,power,frame,speed,...extra] = item.split(':');
@@ -193,7 +216,9 @@ export function options(args) {
     }
     others = castFrom(r, settings);
   }
-  const group = others ? lineup([r, ...others], v.turns ?? existing?.turns, v['own-ages'] ?? existing?.ownAges) : undefined;
+  const group = v.weeks!==undefined ? weekLineup(r,v.weeks.split(',').map(integer)) :
+    others ? lineup([r, ...others], v.turns ?? existing?.turns, v['own-ages'] ?? existing?.ownAges) : undefined;
+  if (group) r = group.members[0];
   return { r, group, dir: v.out, check: v.check, resume: false, ...(take ? {take,frames:v.frames} : {}) };
 }
 

@@ -1,3 +1,11 @@
+#growth .reaction-row { margin:12px 0 6px; }
+#growth .row { margin-top:12px; }
+#growth .slider { margin-top:10px; }
+#growth .motion-pair { margin-top:8px; }
+#growth .growth-events { display:flex; flex-wrap:wrap; gap:6px; }
+.growth-events button { min-height:24px; font-size:11px; padding:4px 6px; }
+.growth-events button[aria-pressed=true] { color:var(--gold); border-color:#a08454; }
+.original-trims summary { font-size:13px; margin-top:12px; cursor:pointer; color:var(--gold); }
 .reaction-box { margin:14px 0 10px; padding:10px; border:1px solid #394960; border-radius:9px; background:#0e1521; }
 .reaction-box strong { color:var(--gold); font:17px var(--serif); }
 .reaction-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }

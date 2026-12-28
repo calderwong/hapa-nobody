@@ -260,7 +260,7 @@ export function viewerPath(recipe: Recipe, quality: 'reduced' | 'full' = 'reduce
 }
 export function readFace(hash: string): Identity | undefined {
   if (!/^#face/i.test(hash)) return;
-  if (!hash.startsWith('#face1=') || hash.length > 4096) fail('Face link', 'is invalid.');
+  if (!hash.startsWith('#face1=') || hash.length > 8192) fail('Face link', 'is invalid.');
   const data = JSON.parse(decodeURIComponent(hash.slice(7)));
   const fields: string[] = [...IDENTITY_KEYS];
   if (data && Object.hasOwn(data, 'hair')) fields.push('hair');

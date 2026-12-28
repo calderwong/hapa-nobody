@@ -12,7 +12,14 @@ export function packMesh() {
   const delta = yasAlan();
   const n = map.length, m = faces.length;
   if (n >= 65536 || faces.some(i => i >= n)) throw Error('Unexpected preview topology');
-  const buffer = new ArrayBuffer(8 + 29 * n + 2 * m);
+  // Keep the original four eyelid rim curves on the low resolution topology.
+  const inverse = new Map(Array.from(map,(v,i)=>[k.asil[v],i]));
+  const rims = ['ust_on_L','alt_on_L','ust_on_R','alt_on_R'].map(name=>
+    Array.from(k.egri['kapak_'+name],v=>inverse.get(k.asil[v])).filter(v=>v!==undefined));
+  if (rims.some(r=>r.length!==37)) throw Error('Unexpected eyelid edge');
+  const buffer = new ArrayBuffer(8 + 29 * n + 2 * m + 296);
+  const end = new DataView(buffer,8 + 29*n + 2*m);
+  rims.flat().forEach((v,i)=>end.setUint16(2*i,v,true));
   new Uint32Array(buffer, 0, 2).set([n, m]);
   // Quantize to 0.01 mm. Delta-code each component for the inlined gzip asset.
   const values = new Int16Array(buffer, 8, 12 * n);

@@ -63,6 +63,7 @@ export function castFrom(lead: Recipe, options: CastOptions, ids = [newId(), new
       if (u('hair-change') < fraction) r.hair = choice('hair',HAIR);
       const g = source.groom ?? UNCUT;
       r.groom = {
+        ...(g.care ? {care:structuredClone(g.care)} : {}),
         scalp: blend(g.scalp, 8 + 132*u('scalp')),
         stubble: blend(g.stubble, Math.max(0, 203*u('stubble') - 43)),
         brows: blend(g.brows, 42 + 92*u('brows')),

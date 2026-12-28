@@ -15,6 +15,8 @@ and react. **Motion → Side by side** puts several faces under the same perform
 **Watch four faces** puts the original, Ari, Mika and Jules on a common timeline.
 In **Reactions**, try **A familiar voice** or **Caught in rain**. Mix two of the
 23 [presets](docs/reference-studio.md#direct-a-reaction) and time the response.
+**Look → Growth & cuts** shows 12 weeks of hair, beard, brow and lash changes.
+Use **Compare weeks** to check a cut on the same moving face.
 **Generate a cast** makes three editable alternatives. **Record a take** saves
 reusable timing and silent animation. Use **Pose sheet** for matching expression
 references across the cast. Studio runs on the CPU.

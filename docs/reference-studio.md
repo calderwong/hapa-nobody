@@ -56,6 +56,24 @@ Left and right refer to the image on your screen. Drag a mark to correct it. **A
 
 **Current error** is the weighted RMS discrepancy of the chosen ratios after seed and trim changes. Front distances are measured in units of pupil spacing. Profiles use nose-root to upper-lip distance. A value of 2% means about 0.02 of those baselines. It cannot tell you how much a portrait resembles someone.
 
+## Grow, trim and restyle hair
+
+Open **Look → Growth & cuts**. Pick Scalp, Beard, Brows or Lashes and choose a style. Try a Clipper cut at week 0, move to week 6 and choose Side sweep. Scrub back to week 5. **Play 12 weeks** shows the whole timeline once. It stops if you leave the tab, hide the page or begin another edit. **Compare weeks** puts up to four dates side by side with the same identity, motion and camera. A cut near the middle selects the week before and after it. You can also choose specific dates from the command line.
+
+- Each style is one undo step. Change chips under the dials jump to the relevant area and week. **Remove change** removes just that area's changes at that date. **Clear timeline** keeps the base trim.
+- **Cut length** is relative to the original age-specific fiber length. **Growth rate** controls new length. Set it to zero to hold a length. Color, density and weather edits do not reset growth. The timeline accepts 12 changes, each combining all edits to one area in one week.
+- A positive hairline or edge trim thins along the existing boundary. Negative values fill the edge within the original roots. **Gray** adds to aging. **Wetness** darkens and flattens. **Crosswind** bends the tips along the head's left–right axis. The wind and rain performances also affect strands briefly.
+- Growth is an art control. The preview and detailed solver have different strand counts and lighting. Both limit the lengths of scalp, beard, brow and lash fibers to 36, 18, 10 and 9 mm respectively. A shave may leave follicle shading in the original materials. The rig supports short cuts. It has no shoulder-length hair simulation.
+- A saved recipe stores the full schedule in `groom.care`. A simulation starts at the selected week. Change the timeline in Studio and reopen the simulation for a different week. An ordinary take carries the performance alone.
+
+```sh
+npm run references -- --preset Vale --weeks 0,5,6,12 \
+  --cut 0:scalp:length=8 --cut 6:scalp:style=side,length=164,wet=18 \
+  --cut 0:beard:length=0,rate=74 --out exports/growth
+```
+
+Use `--week 5` to select a single week or `--weeks 0,5,6,12` to compare two to five. Use the same flags with a saved recipe or with `--reaction`. A change takes the form `WEEK:ZONE:SETTINGS`. Use `scalp`, `beard`, `brows` or `lashes`. Available settings are `length`, `rate`, `line`, `density`, `gray`, `wet`, `wind` and `style`. Use `natural` for all areas. Scalp also accepts `fade`, `side`, `part`, `brush` and `fringe`. Beard also accepts `goatee`, `moustache` and `jaw`.
+
 ## Motion and replay
 
 Open **Motion** and let the portrait sit for half a minute. The idle engine schedules glances, blinks, changes of posture and small facial actions on its own. Click **Smile**, **Brow**, **Laugh** or a gesture from the menu to interrupt it. The expression relaxes back into the idle sequence. A remembered smile has a lead-in. Click **Touch face** and pull a cheek to see local movement and a reaction. Switch Touch face off to orbit again.
@@ -107,7 +125,7 @@ npm run references -- --preset Vale --motion seed=8620,offset=5 \
   --reaction spokenTo:95:3,smile:93:18:83 --frames 0,14,32,54 --out exports/hello
 ```
 
-Each item uses `name:strength:frame:speed`. Give one or two names. Optional values are integer percentages for strength (0–150) and speed (65–160), with the start frame between them. The default is 88% at frame 6 for the first layer and frame 18 for the second at 100% speed. Reactions describe what the actor does in response. They do not add scene effects or audio. The bright light cue also drives the original pupil reflex.
+Each item uses `name:strength:frame:speed`. Give one or two names. Optional values are integer percentages for strength (0–150) and speed (65–160), with the start frame between them. The default is 88% at frame 6 for the first layer and frame 18 for the second at 100% speed. Reactions describe what the actor does in response. Bright light drives the pupil reflex. Wind bends hair and rain briefly darkens strands. No audio or particle effects are added.
 
 The controls store `motion.reactions` on a recipe or take. **How to save and share → Save preset library** exports the complete `hapa-nobody/reactions@1` vocabulary with a Hapa Embody `feel` hint per preset. For each beat, read `at`, `attack`, `hold` and `release` in seconds. Each drive is a target for the original muscle, eyelid, gaze or posture controller. Pairs are anatomical left then right. The source filters, age response and joint limits run after mixing. When transferring a performance use **Motion data** for the actual sampled result. An imported file may select known presets but cannot supply arbitrary controller code.
 

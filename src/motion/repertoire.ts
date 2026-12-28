@@ -6,7 +6,7 @@ type Both = 'innerBrow'|'outerBrow'|'knit'|'lowerBrow'|'cheek'|'tightLid'|
   'wrinkle'|'upperLip'|'smile'|'dimple'|'frown'|'lowerLip'|'chin'|'pucker'|
   'press'|'stretch'|'nostril'|'upperLid'|'lowerLid'|'shoulders';
 type Single = 'jaw'|'jawSide'|'pressure'|'pitch'|'yaw'|'tilt'|'forward'|
-  'rise'|'chest'|'swallow'|'lookX'|'lookY'|'light'|'contact';
+  'rise'|'chest'|'swallow'|'lookX'|'lookY'|'light'|'contact'|'wind'|'wet';
 type Targets = Partial<Record<Both,Pair> & Record<Single,number>>;
 const beat = (at:number, attack:number, hold:number, release:number, drive:Targets,
     blink?:'blink'|'startle') => ({at,attack,hold,release,drive,...(blink ? {blink} : {})});
@@ -90,10 +90,11 @@ export const SCORES = {
     ...[.43,.66,.84,1.32,1.51,1.71].map((at,i)=>beat(at,.053,0,.106,
       {jaw:2.6,chest:1.6,jawSide:i%2 ? -.74 : .74,chin:.46}))),
   wind: weather('Crosswind','focus',
-    beat(0,.19,.89,.61,{yaw:-10,lookX:7,tilt:-5,forward:-7,upperLid:[.38,.17],
+    beat(0,.19,.89,.61,{wind:-1,yaw:-10,lookX:7,tilt:-5,forward:-7,upperLid:[.38,.17],
       lowerLid:[.41,.28],cheek:[.71,.49],press:.46,shoulders:[6,2]}),
     beat(.79,.18,.41,.54,{upperLid:.19,wrinkle:.33,pitch:-4,lookY:-6},'blink')),
   rain: weather('Rain on the face','surprise',
+    beat(.08,.65,1.14,1.18,{wet:1}),
     beat(0,.15,.34,.45,{pitch:5,lookY:11,innerBrow:.55,outerBrow:.52,jaw:4}),
     beat(.55,.17,.36,.32,{cheek:.69,tightLid:.8,upperLid:.76,pitch:-6,shoulders:5},'blink'),
     beat(1.08,.21,.17,.52,{yaw:7,wrinkle:.61,pucker:.39,upperLid:.18,tilt:5},'blink')),
@@ -135,6 +136,6 @@ export function repertoire() {
       angles:'Degrees. Yaw and lookX turn left, pitch and lookY up, tilt toward left shoulder.',
       mm:['forward','rise','shoulders','jawSide','chest'], jaw:'Degrees open',
       channels:'Relative muscle and lid targets before age, limits and damping. Negative values relax opposing actions.',
-      contact:'Attend to the camera. Light adds illumination at the eye, affecting pupil response.'},
+      contact:'Attend to the camera. Light drives the pupil. Wind bends hair and wet darkens the strands.'},
     presets:SCORES };
 }

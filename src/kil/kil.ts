@@ -39,7 +39,9 @@ export const KIL_KOD = (yakin?: number, hair?: Kisi['hair'], groom?: Kisi['groom
 const cepheE = (a: number, b: number, d: number): number => { const x = a / d, y = b / d, p = Math.hypot(1, x), q = Math.hypot(1, y); return 2 * ((x / p) * Math.atan(y / p) + (y / q) * Math.atan(x / q)); }, uz = (a: V3): number => Math.hypot(...a);
 
 export class Kil {
-  private readonly b: Record<string, GPUBuffer> = {}; private p!: Record<string, GPUComputePipeline>; private katman?: GPUBuffer; private liste!: GPUBuffer; /** Sınama: birleştirme katmanı silmesin. */ sakla = false; /** Ölçüm karesi ekranın kesitiyse bütün ekranın boyu, piksel (yakın biçimin eşiği görünen yüksekliğe bakar). */ tamBoy = 0; /** Canlı kip: uzakta tel sayısı erken azalır (kalanlar kalınlaşır). */ canli = false; private tablo!: GPUTexture; private album!: GPUTexture; private orn!: GPUSampler; readonly kare = new Float32Array(96);
+  private readonly b: Record<string, GPUBuffer> = {}; private p!: Record<string, GPUComputePipeline>; private katman?: GPUBuffer; private liste!: GPUBuffer; /** Sınama: birleştirme katmanı silmesin. */ sakla = false; /** Ölçüm karesi ekranın kesitiyse bütün ekranın boyu, piksel (yakın biçimin eşiği görünen yüksekliğe bakar). */ tamBoy = 0; /** Canlı kip: uzakta tel sayısı erken azalır (kalanlar kalınlaşır). */ canli = false; private tablo!: GPUTexture; private album!: GPUTexture; private orn!: GPUSampler; readonly kare = new Float32Array(100);
+  // The owner writes its original 384 bytes. The final vec4 is local to hair.
+  motionTime?:(uniforms:Float32Array)=>void;
   /** UV'de rgba8: 512² `tau` = saç tabakası (τ̄ / 1,5; ileri albedo; iki boş), 1024² `kok` = sakal gölgesi ve kök karartması çarpanı (rgb), kızarıklık (a). Kullanımı: `KIL_DERI_WGSL`. */
   deri!: { tau: GPUTexture; kok: GPUTexture };
   hazir!: KilHazir;
@@ -98,6 +100,10 @@ export class Kil {
   /** Kare tamponu (WGSL `Kare`, 384 bayt) dışarıdan doldurulduysa (ek.ts) yalnız geçişler. */
   gecisler(e: GPUCommandEncoder, t: KilHedef, d: KilKonum): void {
     const { b, g } = this, W = t.renk.width, H = t.renk.height, n = this.sayi.tel, nK = Math.ceil(W / 8) * Math.ceil(H / 8), yer = 4 * (KAT * W * H + nK);
+    if (this.motionTime) {
+      this.motionTime(this.kare);
+      g.d.queue.writeBuffer(b.kare,384,this.kare.subarray(96));
+    }
     if (!this.katman || this.katman.size < yer) { for (const x of [this.katman, this.liste]) x?.destroy(); this.katman = g.tampon(yer); this.liste = g.tampon(4 * nK); }
     const K = this.katman, G = this.s.gor?.kaynak?.(), tablo = { 13: this.tablo, 14: this.orn, 15: this.album }; this.sira = 0; e.clearBuffer(b.sayac); if (this.sakla) e.clearBuffer(K);
     if (!t.kismi) { e.copyTextureToTexture({ texture: t.renk }, { texture: t.cikis }, [W, H]); e.copyTextureToTexture({ texture: t.derinlik }, { texture: t.derinlikCikis }, [W, H]); }

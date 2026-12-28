@@ -461,6 +461,11 @@ async function kur(m: Extract<Giden, { t: 'kur' }>): Promise<void> {
   const gecis: Ek[] = [giysiEk, kil.golge, Object.assign(gozEk, { ad: 'goz' }), G.ek.kilOnu, Object.assign(kil, { ad: 'kil' })]; const parcalar = { deri: deri.bag, kilT: kil.kil.deri.tau, kilK: kil.kil.deri.kok, gecis }; if (birden) c.takil(parcalar, agac, POZ, M0); else await c.kur(parcalar, agac, POZ, M0); Object.assign(kumasK, c.z.k, { durus: durusG, konum: govde.govde }); G.ek.bagla(kumasK); c.konum(govde.bas); c.z.bagla({ gerinimH: gozEk.gerinimH }); const secim = await Secim.kur(g, G.kafa.ucgen); an('borular');
   await silHazir;
   const s = new Sahne(g, perde, c, { kafa: G.kafa, goz: gozEk, govde, bagli, secim, isin: new Isin(agac, G.kafa, M0), giysi: G.ek, yasla: (y) => { govde.cocukluk = agirlik(y)[0]; c.z.yasla(y); deri.yasla(y, m.elle || y === ilkYas); kil.kil.yasla(y); } }, m.elle, m.elle ? davranisKur(person) : bek.davranis); s.oran = m.oran; s.halkasiz = !!m.kayit; s.kaynaklar = [c.z.k, G.ek.ic, kumasK]; s.ilkGoruntu = hafifIlk; if (kip.hafif) s.kademe.hafifKip(); s.enCok = kip.enCok(m.en, m.boy, m.oran); s.boyut(...boyutlar);
+  kil.kil.motionTime = u => {
+    u[96] = s.hal?.c.huy.t ?? 0;
+    u[97] = s.hal?.weather?.wind ?? 0;
+    u[98] = s.hal?.weather?.wet ?? 0;
+  };
   // Buradan sonrası olmazsa yüz yine yaşar, yalnız dokunulmaz.
   const agizTak = agizKurP.then((a) => { gecis.splice(1, 0, Object.assign(a, { ad: 'agiz' })); a.sirala(c.z); a.goster(0, 1); /* gölge ışığın bütün görünümlerinden: dörtte biriyle kıpırdayan yüzde dişler kumlanıyor */ if (!m.elle && sahne === s) { a.belir(0); s.agizGir = 0; } /* yüz görünmeden yetişirse perde arkasında */ s.agiz = a; s.yas?.tak(s.y.giysi, a); return a.ic; }).catch((e) => console.error('ağız içi açılmadı', e)).then(() => s.agizKilit(false)); if (!m.elle) s.agizKilit(true); // dokunma ağzın içini beklemez: o gelene dek dudak tutulmaz, çene açılmaz
   const fizikTak = fizikKurP.then((f) => s.fizikTak(f)).catch((e) => console.error('dokunma açılmadı', e));

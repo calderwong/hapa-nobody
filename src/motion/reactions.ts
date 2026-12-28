@@ -16,7 +16,7 @@ const singles: Record<string,number> = { jaw:C.cene,jawSide:C.ceneYan,pressure:C
 function compile(beat:Beat) {
   const terms: [number,number][] = [];
   for (const [key,amount] of Object.entries(beat.drive)) {
-    if (key==='light' || key==='contact') continue;
+    if (key==='light' || key==='contact' || key==='wind' || key==='wet') continue;
     if (Object.hasOwn(singles,key)) terms.push([singles[key],amount as number]);
     else {
       const i = Object.hasOwn(pairs,key) ? pairs[key] : kasKanal(muscles[key],0);
@@ -36,6 +36,7 @@ export class ReactionPlayer {
   private targets = new Float64Array(KANAL_N);
   private tick = -1;
   private flash = false;
+  readonly weather = { wind:0,wet:0 };
   private last: number;
   constructor(layers:Layer[]) {
     this.layers = layers.filter(l=>l.strength>0).map(prepare);
@@ -43,6 +44,7 @@ export class ReactionPlayer {
   }
   direct(g:HuyGirdi,settings:Motion) {
     const tick = ++this.tick;
+    this.weather.wind=this.weather.wet=0;
     if (tick>this.last && !this.flash) return;
     let blink: 'kirp'|'irkil'|undefined, contact = 0, light = 0, active = false;
     const targets = this.targets;
@@ -59,6 +61,8 @@ export class ReactionPlayer {
         if (x<=0) continue;
         active = true;
         for (const [k,v] of b.terms) targets[k] += v*x;
+        this.weather.wind = Math.max(-1,Math.min(1,this.weather.wind+x*(b.drive.wind ?? 0)));
+        this.weather.wet = Math.min(1,this.weather.wet+x*(b.drive.wet ?? 0));
         light += (b.drive.light ?? 0)*x;
         contact += (b.drive.contact ?? 0)*x;
       }

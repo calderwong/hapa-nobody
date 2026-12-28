@@ -166,6 +166,7 @@ export function render(model: Surface, view: View, width: number, draft = false)
   // Leave existing recorded neutral exports byte-stable until grooming is
   // enabled. All animated portraits have the inexpensive moving strand pass.
   if (texture && (model.groomed || model.pos.length > 3*(model.skinCount + 2*eyeSize)))
-    hairPass(image, p, normals, depths, model.getFibers(), view, model.scale, model.collar, draft);
+    hairPass(image, p, normals, depths, model.getFibers(), view, model.scale, model.collar, draft,
+      frame.rotate(model.axes,false),model.blink,model.time,model.weather);
   return image;
 }

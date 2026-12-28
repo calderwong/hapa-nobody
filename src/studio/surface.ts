@@ -1,5 +1,6 @@
 import { type Mesh, pose, normals } from './model.ts';
 import { follicles, type Fibers } from './fibers.ts';
+import { coverage, profile, strandLength } from '../identity/growth.ts';
 import { shades } from '../identity/hair.ts';
 import type { Identity } from '../identity/recipe.ts';
 
@@ -20,7 +21,11 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
   const geometric = n.slice();
   softenNormals(n, mesh.faces);
   let fibers: Fibers | undefined;
-  const getFibers = () => fibers ??= follicles(mesh, person, age);
+  // A lazy strand pass must retain the same week's settings as the baked
+  // skin even if its caller subsequently edits the recipe in place.
+  const roots = {...person,groom:structuredClone(person.groom)};
+  const getFibers = () => fibers ??= follicles(mesh, roots, age);
+  const weekly = person.groom?.care ? profile(person.groom) : undefined;
   const shade = person.hair && person.hair !== 'natural' ? shades[person.hair].preview : null;
   const pigment = person.pigment / 100, flush = person.flush / 100;
   const red = 198 + 35 * Math.max(0, -pigment) - 101 * Math.max(0, pigment);
@@ -29,10 +34,20 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
   const fading = bound((age - 45) / 42);
   for (let i = 0, j = 0, v = 0; i < skin.length; i += 3, j += 4, v++) {
     const lips = mesh.mask[j] / 255;
-    const brow = bound(mesh.mask[j + 1] / 255 * (person.groom?.brows ?? 100) / 100);
+    let brow = bound(mesh.mask[j + 1] / 255 * (person.groom?.brows ?? 100) / 100);
     const cavity = mesh.mask[j + 2] / 255;
     let hair = mesh.mask[j + 3] / 255;
-    if (person.groom) {
+    if (weekly) {
+      const rx = 1000*mesh.rest[i], ry = 1000*mesh.rest[i+1], rz = 1000*mesh.rest[i+2];
+      const kind = ry> -18 || rz< -27 ? 0 : 1;
+      const c = weekly[kind], b = weekly[2];
+      if (brow) brow = bound(brow*coverage(b,2,rx,ry,rz)*bound(strandLength(b,2,3.4,ry)/3)*(1-b.gray*.008));
+      if (hair) {
+        const length = strandLength(c,kind,kind===0?8:1.5,ry);
+        hair = bound(hair*coverage(c,kind,rx,ry,rz)*(1-c.gray*.008)*
+          (kind===0 ? bound(Math.sqrt(length/7)) : bound((age-14)/10)*Math.sqrt(length/1.5)));
+      }
+    } else if (person.groom) {
       const scalp = mesh.rest[i+1] > -.018 || mesh.rest[i+2] < -.027;
       hair = bound(hair * (scalp ? .33 + .67 * bound(person.groom.scalp / 100) :
         bound((age - 14) / 10) * Math.sqrt(person.groom.stubble / 100)));
@@ -83,6 +98,7 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
     }
   }
   return { pos, n, geometric, faces, ao, color, collar, eyes, scale, skinCount: skin.length / 3, age, seed: person.seed,
+    axes: new Float32Array([1,0,0, 0,1,0, 0,0,1]), blink:[0,0], time:0, weather:{wind:0,wet:0},
     getFibers, groomed: !!person.groom };
 }
 export type Surface = ReturnType<typeof surface>;

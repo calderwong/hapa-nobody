@@ -156,6 +156,10 @@ export class LiveSurface {
     const a = ca * cc - sa * sb * sc, b = -ca * sc - sa * sb * cc, c = sa * cb;
     const d = cb * sc, e = cb * cc, f = sb;
     const g = -sa * cc - ca * sb * sc, q = sa * sc - ca * sb * cc, r = ca * cb;
+    this.model.axes = new Float32Array([a,d,g, b,e,q, c,f,r]);
+    this.model.blink = [h.c.goz.L.kapali,h.c.goz.R.kapali];
+    this.model.time = h.c.huy.t;
+    this.model.weather = h.weather ?? {wind:0,wet:0};
     for (let i = 0, j = 0; i < pos.length; i += 3, j++) {
       const eye = j >= skinCount, w = eye ? 1 : this.head[j];
       let x = pos[i], y = pos[i+1] - py, z = pos[i+2] - pz;
