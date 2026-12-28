@@ -28,12 +28,18 @@ export function keyMoments(identity: Identity, take: Take, count = 4): number[] 
   const second = (take.seconds/2+.5)*FPS;
   if (take.first) windows.push([FPS+1,Math.min(second,FPS+32)]);
   if (take.second) windows.push([second+1,Math.min(frames,second+32)]);
+  for (const l of take.motion.reactions ?? []) {
+    if (l.strength>0) windows.push([l.frame+1,Math.min(frames,l.frame+Math.ceil(3400/l.speed))]);
+  }
   const selected = [0];
   const apart = new Float64Array(frames).fill(Infinity);
   const spacing = Math.min(8,Math.floor(frames/count/2));
   while (selected.length < count) {
     const last = selected[selected.length-1], previous = track[last];
-    const [start,end] = windows.shift() ?? [0,frames];
+    let [start,end] = windows.shift() ?? [0,frames];
+    if (!Array.from({length:end-start},(_,k)=>start+k).some(i=>selected.every(j=>Math.abs(i-j)>=spacing))) {
+      start = 0; end = frames;
+    }
     let best = -1, at = 0;
     for (let i=0; i<frames; i++) {
       let cost = 0;

@@ -6,7 +6,8 @@ import { MAX_BYTES, newId, upgrade, parseRecipe, parseSetup, applySetup, shotSet
 import { LINEUP, LINEUP_FILE, MAX_DOCUMENT, lineup, lineupSetup, parseDocument, planLineup } from '../src/identity/lineup.ts';
 import { plan, preset, PRESETS } from '../src/identity/shots.ts';
 import { poseManifest, poseRenderer } from '../src/studio/pose-print.ts';
-import { parseTake } from '../src/motion/take.ts';
+import { layer, readLayers, reactions } from '../src/motion/repertoire.ts';
+import { parseTake, takeFor } from '../src/motion/take.ts';
 import { posePlan, POSE_SCHEMA, TAKE_FILE } from '../src/motion/poses.ts';
 import { castFrom, castDefaults } from '../src/identity/cast.ts';
 import { traitKeys, traitsFrom, trimKeys, UNCUT } from '../src/identity/traits.ts';
@@ -36,6 +37,9 @@ Choose one action (except for --resume)
 
 Optional overrides
   --setup FILE             Apply saved shot settings before individual overrides
+  --reaction LIST          Up to two comma-separated names, e.g. spokenTo:95:3,smile:93:18:83
+                           NAME[:strength[:frame[:speed]]] starts an 8 s performance.
+                           ${reactions.join(', ')}
   --take FILE              Render expressions from a Studio take on one person or a lineup
   --frames LIST            Frame numbers for --take. Default finds four distinct moments.
   --cast-seed 0..999999    Generate three editable people alongside the source
@@ -92,7 +96,7 @@ function resumeMotion(dir) {
 }
 
 export function options(args) {
-  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush','hair','traits','groom','motion','style','take','frames','cast-seed','spread','keep','samples','quality',
+  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush','hair','traits','groom','motion','style','reaction','take','frames','cast-seed','spread','keep','samples','quality',
     'age','yaw','pitch','zoom','lens','light','elevation','fill','finish','background','layout','angles','ages','count','size','labels'];
   const { values: v } = parseArgs({ args, options: { ...Object.fromEntries(names.map(k => [k, { type: 'string' }])),
     compare: { type: 'string', multiple: true }, turns: { type: 'boolean' }, 'own-ages': { type: 'boolean' },
@@ -115,8 +119,10 @@ export function options(args) {
   if (v.preset && !PRESETS.includes(v.preset)) throw Error('Unknown preset. Choose ' + PRESETS.join(', ') + '.');
   const source = v.input ? readRecipe(v.input, parseDocument) : preset(v.preset);
   const existing = source.schema === LINEUP ? source : null;
-  const take = v.take === undefined ? undefined : readRecipe(v.take,parseTake);
-  if (!take && v.frames !== undefined) throw Error('Choose a --take before selecting --frames.');
+  let take = v.take === undefined ? undefined : readRecipe(v.take,parseTake);
+  if (!take && v.reaction===undefined && v.frames !== undefined) throw Error('Choose a --take or --reaction before selecting --frames.');
+  if (v.reaction!==undefined && (take || ['ages','layout','angles','turns','own-ages','count'].some(k=>v[k]!==undefined)))
+    throw Error('Use --reaction separately from a take or static sheet settings.');
   if (take && ['age','ages','layout','angles','turns','own-ages','count','motion','style'].some(k=>v[k]!==undefined))
     throw Error('A take supplies the age and performance. Use --frames to choose poses.');
   const cast = v['cast-seed'] !== undefined;
@@ -140,6 +146,7 @@ export function options(args) {
   if (v.style !== undefined) {
     if (!Object.hasOwn(STYLES, v.style)) throw Error('Unknown motion style.');
     upgrade(r).motion = { ...NATURAL, ...STYLES[v.style], seed: r.motion?.seed ?? -1,
+      ...(r.motion?.reactions ? {reactions:r.motion.reactions} : {}),
       ...(r.motion?.offset ? {offset:r.motion.offset} : {}) };
   }
   for (const [section, keys, defaults] of [
@@ -165,7 +172,17 @@ export function options(args) {
     if (!['yes', 'no'].includes(v.labels)) throw Error('Labels must be yes or no.');
     r.sheet.labels = v.labels === 'yes';
   }
+  if (v.reaction!==undefined) {
+    const layers = v.reaction.split(',').map((item,i)=>{
+      const [name,power,frame,speed,...extra] = item.split(':');
+      if (extra.length) throw Error('Too many fields in reaction.');
+      return layer(name,power===undefined?88:integer(power),frame===undefined?(i?18:6):integer(frame),
+        speed===undefined?100:integer(speed));
+    });
+    upgrade(r).motion = { ...(r.motion ?? NATURAL), reactions:readLayers(layers) };
+  }
   r = validate(r);
+  if (v.reaction!==undefined) take = takeFor(r);
   let others = existing ? existing.members.slice(1) : v.compare?.map(file => readRecipe(file));
   if (cast) {
     const settings = { ...castDefaults(r), seed: integer(v['cast-seed']) };

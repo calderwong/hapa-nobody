@@ -1,5 +1,7 @@
 import type { PerformanceLink } from '../motion/launch.ts';
 import { FPS, parseTake, type Take } from '../motion/take.ts';
+import { options as reactionOptions } from '../studio/reaction-panel.ts';
+import { layer, reactionLabel, type Reaction } from '../motion/repertoire.ts';
 import { ACTIONS } from '../motion/behavior.ts';
 import { DIALS, NATURAL, STYLES, dialKeys, type Motion } from '../identity/motion.ts';
 import type { Identity } from '../identity/recipe.ts';
@@ -80,6 +82,26 @@ export function motionControls(root: HTMLElement, person: Identity,
   let held = false, busy = false, locked = false;
   const original = { ...(person.motion ?? NATURAL) };
   let settings = { ...original };
+  const prompts = document.createElement('select'), strength = document.createElement('select');
+  prompts.id='detail-reaction'; prompts.setAttribute('aria-label','Reaction');
+  prompts.add(new Option('Current mix',''));
+  reactionOptions(prompts);
+  strength.setAttribute('aria-label','Reaction strength');
+  strength.add(new Option('Mild','44')); strength.add(new Option('Strong','114'));
+  const react = button('React'), clearMix = button('Clear');
+  react.id='detail-react';
+  const mixLabel = document.createElement('div'); mixLabel.className = 'take-label';
+  row(prompts,strength); row(react,clearMix); panel.append(mixLabel);
+  react.onclick = () => {
+    const next = { ...settings };
+    if (prompts.value) next.reactions = [layer(prompts.value as Reaction,Number(strength.value),0)];
+    if (next.reactions) void change(next,true);
+  };
+  clearMix.onclick = () => {
+    const next = { ...settings };
+    delete next.reactions; prompts.value = '';
+    void change(next);
+  };
   const sliders = dialKeys.map(k => {
     const label = document.createElement('label'), text = document.createElement('span');
     label.className = 'live-tools-row';
@@ -155,6 +177,7 @@ export function motionControls(root: HTMLElement, person: Identity,
 
   function refresh() {
     play.textContent = held ? 'Resume' : 'Pause';
+    mixLabel.textContent = reactionLabel(settings.reactions) || 'Choose a reaction or load a take below.';
     sliders.forEach(f => f());
     styleMenu.value = Object.keys(STYLES).find(name =>
       dialKeys.every(k => settings[k] === (STYLES[name][k] ?? NATURAL[k]))) ?? '';
@@ -168,13 +191,14 @@ export function motionControls(root: HTMLElement, person: Identity,
     catch (e) { report(e); }
     finally { busy = false; refresh(); }
   }
-  function change(next: Motion) {
+  function change(next: Motion, playMix=false) {
     return run(async () => {
-      settings = await command('motionTune', next) as Motion;
+      settings = await command('motionTune', next, playMix) as Motion;
+      if (playMix) held = false;
       person.motion = { ...settings };
     });
   }
-  styleMenu.onchange = () => void change({ ...NATURAL, ...STYLES[styleMenu.value], seed: original.seed, ...(original.offset ? {offset:original.offset} : {}) });
+  styleMenu.onchange = () => void change({ ...NATURAL, ...STYLES[styleMenu.value], ...(settings.reactions ? { reactions:settings.reactions } : {}), seed: original.seed, ...(original.offset ? {offset:original.offset} : {}) });
   reset.onclick = () => void change(original);
   perform.onclick = () => void run(async () => { await command('motionCue',action.value); held = false; });
   play.onclick = () => void run(async () => { held = await command('motionHold', !held) as boolean; });

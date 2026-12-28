@@ -101,6 +101,7 @@ export function playback(mesh: Mesh, rig: Rig, canvas: HTMLCanvasElement) {
     player.cue(name);
     begin();
   }
+  function react() { player.actor.replayReactions(); begin(); }
   btn('play').onclick = () => running ? pause() : begin();
   btn('restart').onclick = () => { reset(); begin(); };
   btn('rest').onclick = () => {
@@ -177,7 +178,7 @@ export function playback(mesh: Mesh, rig: Rig, canvas: HTMLCanvasElement) {
   new ResizeObserver(invalidate).observe(canvas);
   new IntersectionObserver(([e]) => { active = e.isIntersecting; invalidate(); }).observe(canvas);
   controls();
-  return { sync, hit, move, endTouch, touching: () => touchMode,
+  return { sync, react, hit, move, endTouch, touching: () => touchMode,
     selected: () => select('action').value as Cue };
 }
 

@@ -13,7 +13,7 @@
     {"who":"Codex","did":"Implemented the Hapa adaptation","shows":"NOB-1"}
   ],
   "contains": [{"name":"Nobody","by":"Ediz Ege Mercan","license":"MIT","link":"https://github.com/EddizEge/nobody","changed":"See NOTICE.md and Git history after 92cc8d2."}],
-  "learned_from": ["Original work by Ediz Ege Mercan https://github.com/EddizEge","Live Nobody https://lab.edizegemercan.com/play/nobody/","Film https://lab.edizegemercan.com/posts/nobody/#film","Original measurements from Gemini portraits, with code credited upstream to Claude Opus 5.6 in Claude Code","Complete upstream research credits in NOTICE.md, README.md and THIRD_PARTY_NOTICES.md","Hapa Neoblade interface guidance"],
+  "learned_from": ["Original work by Ediz Ege Mercan https://github.com/EddizEge","Live Nobody https://lab.edizegemercan.com/play/nobody/","Film https://lab.edizegemercan.com/posts/nobody/#film","Original measurements from Gemini portraits, with code credited upstream to Claude Opus 5.6 in Claude Code","Complete upstream research credits in NOTICE.md, README.md and THIRD_PARTY_NOTICES.md","Hapa Neoblade interface guidance","Hapa Embody emotion names for interoperability"],
   "parents": ["https://github.com/EddizEge/nobody"],
   "gaps": ["Upstream portrait inputs and the original measurement pipeline are unavailable."]
 }

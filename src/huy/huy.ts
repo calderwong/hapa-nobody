@@ -18,6 +18,7 @@ import { grupBul, TAVIR, TUTULUS, type Durum, type Grup } from './tepki.ts';
 /** `tut`, `bas`, `oksa` aynı `no` ile yinelenirse sürüyor demektir (çekme güncellenir); `birak` bitirir. `oksa` 0,6 sn haber gelmezse kendiliğinden biter. */
 export interface DokunOlay { tur: 'tut' | 'bas' | 'saplak' | 'oksa' | 'birak'; no?: number; bolge?: Bolge; /** adamın kendi yanı */ yan?: 'L' | 'R'; /** Çekme ya da itme, mm (dünya eksenleri). */ cek?: V3; /** 0–1 */ kuvvet?: number }
 export interface HuyGirdi {
+  /** Optional authored beats, indexed like the native scores. */ reaction?: Float64Array;
   /** İşaretçinin dünya noktası (m); yoksa null. */ isaret: V3 | null; kamera: V3; /** Ekrandaki büyütmenin karşılığı olan uzaklık, m; yoksa kameranınki. */ gorunen?: number; olay?: DokunOlay[];
   /** Bu adımda çarpan su. */ su?: { miktar: number; yan?: 'L' | 'R' } | null; /** Yüzün ıslaklığı 0–1. */ islak?: number;
   /** Fön: esme yönü (dünya), şiddet 0–1. */ fon?: { yon: V3; siddet: number } | null; /** Tüyün değdiği yer. */ tuy?: { bolge: Bolge; yan?: 'L' | 'R' } | null;
@@ -57,6 +58,7 @@ const PIVOT: V3 = [0, -0.11, -0.02];
 
 export class Huy {
   /** Yaşa göre karışmış mizaç. */ m: Mizac; private readonly temel: Mizac; /** Yaşın sayıları (`yas.ts`); 58'de hepsi etkisiz. */ Y: HuyYas; readonly kasN = 2 * KAS.length; /** Her sınamada kullanılabilsin: seçilen işlerin tutanağı. */ readonly tutanak: { t: number; ad: string; /** küçük işin türü */ tur?: string }[] = [];
+  private reacting = false;
   private readonly r: () => number; private t = 0; private art = 0; private suz = new Suzgec(); private onceki = new Float64Array(KANAL_N); private hedef = new Float64Array(KANAL_N);
   private readonly ton = new Float64Array(KANAL_N); private readonly tonV = new Float64Array(KANAL_N); private readonly tonW: Float64Array; private readonly T = new Float64Array(KANAL_N);
   private readonly gez: { k: number; g: Gez }[]; private readonly mod: Gez; /** Yakın planda baş kıpırtısının payı. */ private yk = 1; private readonly nefMod: Gez; private readonly durus: Durus; /** Tutulurken kas gücünün oynaması: donuk tepe pozu yok. */ private readonly tutMod: Gez[]; /** Tutulan ifade donmaz: her kasın gücü 0,3–1 Hz'de düzensiz dalgalanır ([kas] iki yan ortak, [KN + kas] çene, kapaklar). */ private readonly dalga: Gez[];
@@ -115,6 +117,8 @@ export class Huy {
     if (this.alet) for (let k = 0, e = this.alet.ek; k < KANAL_N; k++) hedef[k] += e[k];
     // Besteler: toplanır; kesilen 0,28 sn'de söner.
     for (let i = 0; i < this.suren.length; i++) { const s = this.suren[i], q = (t - s.t0) * (s.hiz ??= Y.hiz), e = s.kes < 0 ? 1 : 1 - gecis((t - s.kes) / s.kesT); while (s.i < s.b.etki.length && s.b.etki[s.i].t <= q && s.kes < 0) this.etki(s.b.etki[s.i++], s.b.tepki); if ((s.kademe ? t - s.kes > 2.1 * s.kesT + 0.1 && s.kes >= 0 : e <= 0) || q > s.b.sure + 0.05) { this.suren.splice(i--, 1); continue; } for (const z of s.b.iz) { const [g0, c0] = BIRAK[z.k]; hedef[z.k] += (s.kademe && s.kes >= 0 ? 1 - gecis((t - s.kes - g0) / (s.kesT * c0)) : e) * izDeger(z, q); } }
+    this.reacting = !!g.reaction;
+    if (g.reaction) for (let k=0; k<KANAL_N; k++) hedef[k] += g.reaction[k];
     this.esner += ((this.suren.some((s) => s.b.esner && s.kes < 0) ? 1 : 0) - this.esner) * H / 0.25;
     // Tutulan ifade: kas dalgası (%5–10); dinlenme tonusuna dokunmaz.
     { const D2 = this.dalga, n = KAS.length; for (const q of D2) q.adim(H); for (let k = 0; k < 2 * n; k++) if (hedef[k] > 0.08) hedef[k] += (hedef[k] - 0.08) * (D2[k >> 1].x + D2[n + k].x); [C.cene, C.ust, C.ust + 1, C.alt, C.alt + 1].forEach((k, i) => { const v = hedef[k]; if (k === C.cene ? v > 1 : v > 0.05 && v < 0.8) hedef[k] = v * (1 + 1.4 * D2[3 * n + i].x); }); }
@@ -123,12 +127,12 @@ export class Huy {
     // Nefes ve nabız bedende: omuz, göğüs, baş, kanat (baş 0,5 mm, kanat 0,3 mm). Nabız başta ~0,1 mm.
     const v = this.nv, derin = Math.max(0, v - 1), vur = vuru(this.kalp); this.kalp = (this.kalp + H / 60 * (m.nabiz + 26 * this.uyari + 4 * (v - 0.5))) % 1; this.c.hiz = m.nabiz + 26 * this.uyari;
     for (const y of [0, 1]) { hedef[C.omuz + y] += (4.4 * v + 3 * derin) * Y.nefesGor + 1.1 * this.suz.x[C.gogus]; hedef[KANAT + y] += kis(this.nvV * 0.18, 0, 0.6); } hedef[C.y] += (0.6 * v + 0.8 * derin) * Y.nefesGor + 0.05 * vur; hedef[C.egi] += (0.18 * v + 0.6 * derin) * Y.nefesGor; // soluk omuzda, göğüstedir; baş ancak ucundan
-    const cevik = this.dokunus.size > 0 || t < this.karsilikSon || t - this.birakT < 2.5 || this.suren.some((s) => s.b.tepki) || this.alet?.cevik === true; this.basW += ((cevik ? 20 : Y.basW) - this.basW) * H / (cevik ? 0.08 : 0.9); if (Y.yumTavan > 0) for (let k = 0; k < 2 * KAS.length; k++) { const v = hedef[k], e = EN_COK[k]; if (v > 0.75 * e) hedef[k] = v + Y.yumTavan * (e * (1 - 0.25 * Math.exp(3 - 4 * v / e)) - v); } this.suz.adim(H, hedef, this.basW);
+    const cevik = this.reacting || this.dokunus.size > 0 || t < this.karsilikSon || t - this.birakT < 2.5 || this.suren.some((s) => s.b.tepki) || this.alet?.cevik === true; this.basW += ((cevik ? 20 : Y.basW) - this.basW) * H / (cevik ? 0.08 : 0.9); if (Y.yumTavan > 0) for (let k = 0; k < 2 * KAS.length; k++) { const v = hedef[k], e = EN_COK[k]; if (v > 0.75 * e) hedef[k] = v + Y.yumTavan * (e * (1 - 0.25 * Math.exp(3 - 4 * v / e)) - v); } this.suz.adim(H, hedef, this.basW);
     const s = this.suz.x, G = this.gov, V = this.govV; for (let q = 0; q < 4; q++) { const a = q === 0 ? 0.4 * s[C.x] + 0.6 * s[C.yat] : q === 1 ? 0.35 * s[C.z] - 0.35 * s[C.egi] : q === 2 ? 0.15 * s[C.yat] : 0.18 * s[C.sap]; V[q] += H * (14 * (a - G[q]) - 7.5 * V[q]); G[q] += H * V[q]; } // ω 3,7/sn
   }
   // ————— yardımcılar
   /** Şu an eli yüzünde olan var mı. */ get tutuluyor(): boolean { return this.dokunus.size > 0; }
-  /** Boşta mı (kapağı kısılıp uykulu durmaz, `canli.ts` dinc): dokunulmuyor, tepki vermiyor, uyuklamıyor, araç yok. */ get bosta(): boolean { return !this.dokunus.size && this.t > this.karsilikSon && this.fon < 0.02 && !this.alet?.mesgul && this.suren.every((s) => BOS_AD.has(s.b.ad)); }
+  /** Boşta mı (kapağı kısılıp uykulu durmaz, `canli.ts` dinc): dokunulmuyor, tepki vermiyor, uyuklamıyor, araç yok. */ get bosta(): boolean { return !this.reacting && !this.dokunus.size && this.t > this.karsilikSon && this.fon < 0.02 && !this.alet?.mesgul && this.suren.every((s) => BOS_AD.has(s.b.ad)); }
   /** Kapağını bilerek kapatan iş oynuyor. */ get kapatir(): boolean { return this.suren.some((s) => s.b.kapatir && s.kes < 0); }
   /** İLK İZLENİM (sayfa açılınca, yaş kaydırıcısı durunca): 3,3 sn doğrudan bakana bakar, boş iş başlamaz; 1,25 sn'de tanır: kaş ~1 mm, baş 1–2°. Tek kırpması `Bakis.karsila`da. Dokunulunca bırakır. */
   karsila(yas = false): void {

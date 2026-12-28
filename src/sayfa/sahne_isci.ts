@@ -537,10 +537,11 @@ const KOL: Record<string, (s: Sahne, ...v: never[]) => unknown> = {
     s.davranis.cue(name);
     return name;
   },
-  motionTune(s, settings: unknown) {
+  motionTune(s, settings: unknown, play = false) {
     if (!(s.davranis instanceof Huylu) || s.exporting) throw Error('Motion unavailable.');
     const next = readMotion(settings);
     s.davranis.adjust(next);
+    if (play === true) { s.davranis.replayReactions(); s.holdPose(false); }
     return next;
   },
   motionState(s) {

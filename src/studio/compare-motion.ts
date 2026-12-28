@@ -2,6 +2,8 @@ import { upgrade, original, resolve, parseRecipe, MAX_BYTES, type Recipe } from 
 import { NATURAL, motionSeed } from '../identity/motion.ts';
 import { PRESETS, preset } from '../identity/shots.ts';
 import { CURVES_FILE, motionCurves } from '../motion/curves.ts';
+import { greeting, mixer } from './reaction-panel.ts';
+import { reactionLabel } from '../motion/repertoire.ts';
 import { studyTake } from '../motion/study.ts';
 import { Player } from '../motion/player.ts';
 import { isCue } from '../motion/behavior.ts';
@@ -35,6 +37,7 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   mode.setAttribute('aria-label','Playback mode');
   mode.add(new Option('Same performance','sync'));
   mode.add(new Option('Individual performances','own'));
+  mode.add(new Option('Reaction mix · 8 s','mix'));
   mode.add(new Option('Natural idle · 12 s','idle'));
   mode.add(new Option('Laugh & brow raise · 4 s','acting'));
   people.setAttribute('aria-label','People to compare');
@@ -44,7 +47,7 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   if (options.saved) people.add(new Option(options.study ? 'Film cast' : 'Saved lineup','saved'));
   people.value = options.saved ? 'saved' : options.generate ? 'cast' : 'pair';
   if (options.generate || options.saved?.ownAges) mode.value = 'own';
-  if (options.study) mode.value = __STUDIO_ONLY__ ? 'own' : 'idle';
+  if (options.study) mode.value = location.hash==='#reactions' ? 'mix' : __STUDIO_ONLY__ ? 'own' : 'idle';
   action.setAttribute('aria-label','Action for comparison');
   actionMenu(action);
   const info = el('p','','subtle'), error = el('p','','error'), clock = el('span','','mono');
@@ -136,7 +139,14 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   byline.append('Based on ',credit('Nobody','https://github.com/EddizEge/nobody'),' by ',
     credit('Ediz Ege Mercan','https://github.com/EddizEge'),'   ·   ',
     credit('Original film','https://lab.edizegemercan.com/posts/nobody/#film'));
-  content.append(byline,row,cast.element,grid,seek,control,info,error);
+  let selected = lead.motion?.reactions ?? greeting();
+  const mix = mixer('compare-reaction',next=>{
+    mode.value = next.length ? 'mix' : 'own';
+    selected = next.length ? next : greeting();
+    playing = true;
+    marks.reset(); rebuild();
+  },()=>{time=0; playing=true; refresh();});
+  content.append(byline,row,cast.element,grid,seek,control,mix.box,info,error);
 
   function draw(now: number) {
     request = 0;
@@ -176,6 +186,13 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
     const saved = people.value === 'saved' ? options.saved : undefined;
     take = mode.value === 'take' ? loaded :
       mode.value === 'idle' || mode.value === 'acting' ? studyTake(mode.value === 'acting') : undefined;
+    if (mode.value==='mix') {
+      take = studyTake(false);
+      take.seconds = 8;
+      take.age = saved ? saved.members[0].view.age : lead.view.age;
+      take.motion = {...take.motion,offset:5,reactions:selected};
+    }
+    mix.sync(mode.value==='mix' ? selected : []);
     seek.hidden = saveTake.hidden = data.hidden = marks.element.hidden = !take;
     if (take) seek.max = String(take.seconds * FPS-1);
     cast.element.hidden = !generated;
@@ -209,7 +226,8 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
       grid.append(figure);
       return {source,r,canvas,actor:new Player(face,age),live:new LiveSurface(mesh,rig,surface(mesh,face,age))};
     });
-    const motion = take ? 'Same take · ' + take.seconds + ' s · seed ' + take.motion.seed +
+    const description = reactionLabel(take?.motion.reactions);
+    const motion = take ? (description ? description+' · ' : '')+'Same take · ' + take.seconds + ' s · seed ' + take.motion.seed +
       '. Drag the timeline to hold a frame. Choose Individual performances to see each person’s own idle.' :
       same ? 'One performance drives every face at the same age. Compare eyelids, cheeks, mouth and silhouette.' :
       'Each face uses its own age, seed and idle settings. Perform cues everyone together.';

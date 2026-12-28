@@ -129,5 +129,5 @@ export function preview(mesh: Mesh, rig: Rig, setView: ChangeView, choose: (shot
     b.append(swatch(who, p.view.age), el('span', name));
     get('presets').append(b);
   });
-  return sync;
+  return Object.assign(sync,{react:player.react});
 }

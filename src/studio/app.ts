@@ -26,7 +26,7 @@ function start(mesh: Mesh, rig: Rig) {
   const state = new History(preset('Rowan'));
   const current = () => state.value;
   const syncDials = dials(change);
-  const syncMotion = motionPanel(change);
+  const syncMotion = motionPanel(change,()=>syncPreview.react());
   const syncPreview = preview(mesh, rig,
     (yaw, pitch, drag) => change(r => Object.assign(r.view, { yaw, pitch }), drag ? 'orbit' : undefined),
     shot => change(r => {
@@ -215,7 +215,7 @@ function start(mesh: Mesh, rig: Rig) {
     note.textContent = 'Standalone Studio · use the paired offline kit to open the full WebGPU simulation.';
     panel.append(note);
   }
-  if (__STUDIO_ONLY__ || location.hash === '#study') btn('study-cast').click();
+  if (__STUDIO_ONLY__ || location.hash === '#study' || location.hash === '#reactions') btn('study-cast').click();
 }
 
 async function main() {

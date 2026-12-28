@@ -85,10 +85,31 @@ Style is a starting point. Each dial is a percentage relative to the original be
 ### Reusing a take
 
 1. Open **Record a take**. Choose 4, 8 or 12 seconds. Leave both cues on Natural idle for an uninterrupted performance. Otherwise choose actions at the two labeled times. Play or scrub the preview.
-2. **Save take** writes a small file with just the age, seven dials, resolved motion seed, duration and cues. Select another face, then choose **Load take** inside this dialog or open the file with **Open recipe**. The new subject retains its appearance, camera and lighting. **Use current dials** returns to that subject’s initial take.
+2. **Save take** writes a small file with just the age, seven dials, resolved motion seed, duration, optional reactions and cues. Select another face, then choose **Load take** inside this dialog or open the file with **Open recipe**. The new subject retains its appearance, camera and lighting. **Use current dials** returns to that subject’s initial take.
 3. **Export clip** renders at 24 fps on a fixed clock. WebM uses VP8 at 512 × 640 when the browser provides a compatible encoder. Animated PNG is a lossless 320 × 400 option. Both are silent. The encoded data has a 64 MiB ceiling. A shorter take uses less memory. Cancel or close to stop.
 
 For higher detail, open the simulation, then its **Motion** panel. Direct the same native gestures and tune the same controls while the face stays loaded. Pause to hold a pose, capture a PNG or make a detailed set. **Restore** brings back the initial dials. Changes there travel in the captured ZIP’s identity recipe.
+
+### Direct a reaction
+
+Under **Motion → Reactions**, try **A familiar voice**. The eyes orient toward the speaker. A nod follows, then an uneven smile. Try switching the second layer to **Doubt**. Use **Mild** or **Strong**, fine-tune **Strength**, then expand the timing under either layer. Each starts at a frame between 0 and 72 at 24 fps. **Speed** changes just that layer. **Replay mix** acts again from the current idle. **Replay** at the top resets the entire performance. **Clear** returns to natural idle as the muscles settle.
+
+**Watch four faces → Try a mix** stages a repeatable eight-second take from a settled idle. Pause, move through the frames and save it or print a pose sheet. In the editor, save a recipe to retain the mix with one character. Record a take to reuse it on another. The detailed simulation's Motion panel can also play the current mix or audition a single response.
+
+| Group | Names for a recipe or the command line |
+| --- | --- |
+| Emotion | `smile`, `laugh`, `wonder`, `surprise`, `shy`, `sad`, `concern`, `angry`, `disgust`, `doubt`, `focus`, `relaxed` |
+| Response | `lookedAt`, `spokenTo`, `touched`, `startled` |
+| Environment | `light`, `cold`, `wind`, `rain`, `heat`, `smoke`, `noise` |
+
+```sh
+npm run references -- --preset Vale --motion seed=8620,offset=5 \
+  --reaction spokenTo:95:3,smile:93:18:83 --frames 0,14,32,54 --out exports/hello
+```
+
+Each item uses `name:strength:frame:speed`. Give one or two names. Optional values are integer percentages for strength (0–150) and speed (65–160), with the start frame between them. The default is 88% at frame 6 for the first layer and frame 18 for the second at 100% speed. Reactions describe what the actor does in response. They do not add scene effects or audio. The bright light cue also drives the original pupil reflex.
+
+The controls store `motion.reactions` on a recipe or take. **How to save and share → Save preset library** exports the complete `hapa-nobody/reactions@1` vocabulary with a Hapa Embody `feel` hint per preset. For each beat, read `at`, `attack`, `hold` and `release` in seconds. Each drive is a target for the original muscle, eyelid, gaze or posture controller. Pairs are anatomical left then right. The source filters, age response and joint limits run after mixing. When transferring a performance use **Motion data** for the actual sampled result. An imported file may select known presets but cannot supply arbitrary controller code.
 
 ### Pull expression references from motion
 

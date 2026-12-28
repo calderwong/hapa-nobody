@@ -1,3 +1,4 @@
+import { SCORES } from './repertoire.ts';
 import { KAS, type KasAd } from '../huy/kanal.ts';
 import type { Identity } from '../identity/recipe.ts';
 import { FPS, parseTake, TakePlayer, type Take } from './take.ts';
@@ -88,6 +89,9 @@ export function motionCurves(face: Identity, request: Take) {
       ...(take.first ? [{frame:FPS,action:take.first}] : []),
       ...(take.second ? [{frame:FPS*(take.seconds/2+.5),action:take.second}] : []),
     ],
+    ...(take.motion.reactions ? { reactions:take.motion.reactions.map(l=>({
+      ...l,feel:SCORES[l.name].feel,group:SCORES[l.name].group,
+    })) } : {}),
     tracks,
   };
 }

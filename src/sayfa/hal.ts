@@ -2,6 +2,7 @@
  * CANLILIK BAĞLANTISI. Sayfa her karede `Davranis.adim`ı çağırır, dönen `Hal`i yüze uygular. Yüzün içindeki adam `src/huy` (`Canli`).
  */
 import { motionSeed, type Motion } from '../identity/motion.ts';
+import { ReactionPlayer } from '../motion/reactions.ts';
 import { tune, isCue, type Cue } from '../motion/behavior.ts';
 import type { AracGirdi, IsiHal } from '../alet/tur.ts';
 import type { BakisCikti } from '../goz/bakis.ts';
@@ -28,16 +29,30 @@ export class Huylu implements Davranis {
   readonly c: Canli; private olay: HalGirdi['olay'] = null;
   readonly motionSeed: number;
   private settings?: Motion;
+  private reactions?: ReactionPlayer;
+  private skipping = false;
+  replayReactions(): void {
+    this.reactions = this.settings?.reactions ? new ReactionPlayer(this.settings.reactions) : undefined;
+  }
   constructor(kisi: Kisi) {
     this.settings = kisi.motion;
     this.motionSeed = motionSeed(kisi.motion, kisi.tohum);
     this.c = new Canli(kisi, this.motionSeed);
     tune(this.c, this.settings); const { huy } = this.c, asil = huy.adim.bind(huy);
-    huy.adim = (dt, q) => { const h = asil(dt, q); if (this.olay) { h.goz.olay ??= this.olay; this.olay = null; } return h; }; // sayfanın olayı (ışık yanınca kırpma) huyunkinin yanına
+    this.replayReactions();
+    huy.adim = (dt, q) => {
+      const beat = this.skipping ? undefined : this.reactions?.direct(q,this.settings!);
+      const h = asil(dt, q);
+      h.goz.olay ??= this.olay ?? beat ?? null;
+      this.olay = null;
+      return h;
+    };
   }
   yasla(yas: number): void { this.c.yasla(yas); tune(this.c, this.settings); }
   adjust(settings?: Motion): void {
+    const changed = JSON.stringify(this.settings?.reactions) !== JSON.stringify(settings?.reactions);
     this.settings = settings;
+    if (changed) this.replayReactions();
     this.yasla(this.c.huy.Y.yas);
   }
   cue(action: Cue): void {
@@ -53,7 +68,9 @@ export class Huylu implements Davranis {
     const seconds = this.settings?.offset ?? 0;
     if (!yas && !this.entered && seconds > 0) {
       this.entered = true;
-      this.adim(seconds, { kamera:[0,.016,.77], isaret:null, dokun:[], olay:null });
+      this.skipping = true;
+      try { this.adim(seconds, { kamera:[0,.016,.77], isaret:null, dokun:[], olay:null }); }
+      finally { this.skipping = false; }
     }
   }
   adim(dt: number, g: HalGirdi): Hal {
