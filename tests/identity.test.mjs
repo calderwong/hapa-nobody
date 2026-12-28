@@ -32,6 +32,11 @@ test('portable recipes preserve IDs, reproduce settings and keep sources out of 
   const url = new URL(viewerPath(copy), 'file:///example/studio.html');
   assert.equal(url.searchParams.get('yas'), String(r.view.age));
   assert.deepEqual(readFace(url.hash), resolve(r));
+  assert.equal(url.searchParams.get('isci'), '2');
+  assert.equal(url.searchParams.get('hafif'), '1');
+  const full = new URL(viewerPath(r, 'full'), url);
+  assert.equal(full.searchParams.get('hafif'), '0');
+  assert.equal(full.hash, url.hash);
   for (const secret of [r.id, r.name, r.references[0].sha256, r.references[0].id]) assert.ok(!url.hash.includes(secret));
   const other = preset('Rowan');
   assert.notEqual(other.id, r.id);

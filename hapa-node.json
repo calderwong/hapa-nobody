@@ -7,6 +7,12 @@
   "repository": "https://github.com/calderwong/hapa-nobody",
   "upstream": "https://github.com/EddizEge/nobody",
   "license": "MIT",
-  "entrypoints": { "readme": "README.md", "viewer": "index.html", "board": ".hapa/board.json" },
-  "storage": "Browser-local. See .hapa/sync.json."
+  "entrypoints": {
+    "readme": "README.md",
+    "viewer": "index.html",
+    "board": ".hapa/board.json",
+    "studio": "studio.html",
+    "cli": "tools/reference.mjs"
+  },
+  "storage": "Session-only studio, explicit local recipe and reference exports. Only the original viewer uses the large derived startup cache. See .hapa/sync.json."
 }

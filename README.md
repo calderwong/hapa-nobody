@@ -2,9 +2,37 @@
 
 [Hapa source](https://github.com/calderwong/hapa-nobody) · **Adapted** from [Nobody by Ediz Ege Mercan](https://github.com/EddizEge/nobody) · [Attribution](NOTICE.md) · [Work record](.hapa/board.json)
 
-This fork explores repeatable fictional face variants and reference views. The original measurements,
-rendering techniques and hardware reports below are from the upstream project. Its portrait-fitting
-tools were never part of this repository.
+**Start with the lightweight Reference Studio.** Choose or create a face, bring in front
+views, and save one editable recipe for a turnaround, age study, lighting study or seed
+comparison. One existing measured head supplies the topology and age data. The source
+portraits and the original fitting software were never in this repository.
+
+Use Node 24.2+ with built-in TypeScript support. Run these commands from this checkout.
+
+```sh
+npm ci
+npm run build
+# Open dist/studio.html directly, or run npm run dev and open http://127.0.0.1:5510/studio.html
+npm run references -- --preset Rowan --out exports/rowan
+```
+
+- **studio.html** runs offline without WebGPU or network requests. For the editor alone use
+  `npm run build:studio`. Choose **Add reference → Try a sample** to walk through a fit.
+- **Save recipe** stores the face, measurements and shot settings. **Export → Reference pack**
+  writes individual PNGs, a sheet, a shot manifest and the recipe. **Open recipe** restores the edits.
+- **index.html** is the detailed WebGPU simulation. Keep it beside `studio.html` for
+  **Open simulation**. It starts only when you open it. The original viewer is still at the server root.
+- **Command line** runs the same preview renderer and also writes a neutral OBJ. For example,
+  `npm run references -- --input exports/rowan/identity.nobody.json --layout matrix --out exports/matrix`.
+  Use `npm run references -- --help` for flags and `--check` to inspect a plan without loading geometry.
+
+Use images you are permitted to use. No face recognition, outside provider or automatic
+portrait reconstruction is involved. The editor keeps source pixels in memory while marking.
+Treat recipes and packs as sensitive when they contain image fingerprints and proportions.
+Place local work under `references/`, `exports/` or `private/` and keep it out of source control.
+
+The following is Ediz Ege Mercan’s account of the original viewer. The technical figures,
+original build instructions and links below describe that upstream project.
 
 ---
 

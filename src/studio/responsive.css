@@ -1,0 +1,104 @@
+.group-head { margin-top: 15px; font-size: 13px; }
+.group-head span { margin-right: auto; }
+.group-head button { min-width: 28px; font-size: 17px; background: #1a273b; }
+.sequence { margin-top: 5px; }
+#toast { position: fixed; left: 50%; bottom: 27px; transform: translateX(-50%); z-index: 6; background: #172637; font-size: 13px; padding: 12px 20px; box-shadow: 0 8px 32px #0008; border: 1px solid #58677b; border-radius: 10px; max-width: min(90%, 540px); overflow-wrap: anywhere; }
+.error:not(:empty) { color: #ffb699; font-size: 13px; margin-top: 16px; }
+dialog { width: min(94vw, 510px); max-width: none; max-height: 93dvh; color: var(--text); background: #131c2a; padding: 22px 25px 26px; border: 1px solid #465369; border-radius: 14px; box-shadow: 0 20px 100px #0009; }
+dialog::backdrop { background: #050812ca; backdrop-filter: blur(6px); }
+dialog .dialog-head { margin-bottom: 15px; padding-bottom: 12px; border-bottom: 1px solid #354255; }
+dialog h2 { font-size: 25px; }
+dialog h3 { margin: 15px 0 6px; padding: 0; border: 0; }
+dialog p { font-size: 14px; line-height: 1.58; overflow-wrap: anywhere; }
+dialog a, dialog .actions, .export-options { margin-top: 20px; }
+dialog.measurement:has(.mark-body:not([hidden])) { width: fit-content; max-width: 95vw; }
+.mark-body { display: flex; gap: 25px; align-items: flex-start; }
+.mark-body canvas { display: block; cursor: crosshair; touch-action: none; max-width: min(55vw,720px); max-height: 67dvh; width: auto; height: auto; border-radius: 6px; background: #0c121c; }
+.mark-tools { width: 225px; flex-shrink: 0; }
+.mark-tools h2 { margin-bottom: 10px; }
+.mark-tools .row { margin: 16px 0; }
+.mark-tools input { width: 76px; }
+progress { width: 100%; height: 7px; accent-color: var(--gold); margin: 12px 0 18px; }
+.sheet-dialog { width: fit-content; max-width: 94vw; }
+.sheet-dialog canvas { display: block; max-width: min(86vw, 1500px); max-height: 60dvh; margin: 16px auto; }
+.export-options { display: flex; flex-direction: column; gap: 10px; }
+.format { display: block; text-align: left; white-space: normal; padding: 13px 15px; }
+.format strong { color: var(--ink); font-weight: 600; font-size: 15px; }
+.format span { display: block; margin-top: 5px; }
+@media (min-width: 1001px) and (max-height: 850px) {
+  header { height: 68px; }
+  h1 { font-size: 23px; }
+  main { height: calc(100dvh - 68px); min-height: 575px; }
+  aside section { padding-block: 16px; }
+  .sources section.detail { padding-block: 12px; }
+  .slider { margin-top: 11px; row-gap: 0; }
+  .toolbar { padding-block: 7px; }
+  .strip { padding-block: 8px 10px; }
+  #frames { margin-top: 6px; }
+  #frames button { flex-basis: clamp(58px, 8vh, 75px); }
+  #frames button.long { flex-basis: 99px; }
+  #frames button.long canvas { max-height: 10vh; }
+  .presets { margin-bottom: 14px; }
+  input.name:not([type=range]) { margin: 12px 0 14px; }
+}
+@media (max-width: 1160px) {
+  .orbit .subtle { display: none; }
+  aside section { padding-inline: 17px; }
+  .presets { gap: 4px; }
+  .presets span { font-size: 10px; }
+}
+@media (max-width: 1000px) {
+  header { height: 70px; padding-inline: 16px; }
+  nav button span { display: none; }
+  main { grid-template-columns: minmax(330px,1fr) minmax(285px, 36%); height: auto; min-height: 0; align-items: start; }
+  .workspace { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 0; height: min(900px, 100dvh - 70px); min-height: 600px; }
+  .sources, .controls { grid-column: 2; width: 100%; overflow: visible; border-left: 1px solid var(--line); border-right: 0; }
+  .sources { grid-row: 1; }
+  .controls { grid-row: 2; border-top: 1px solid var(--line); }
+  .slider { margin-top: 12px; row-gap: 2px; }
+  .strip, .toolbar, .orbit { padding-inline: 12px; }
+}
+@media (max-width: 740px) {
+  header { height: auto; padding: 12px; gap: 11px; flex-wrap: wrap; }
+  .brand { gap: 7px; }
+  nav { gap: 5px; }
+  .seal { width: 31px; height: 36px; }
+  .brand .eyebrow { letter-spacing: .16em; font-size: 9px; }
+  h1 { font-size: 21px; }
+  nav button { font-size: 12px; padding-inline: 10px; }
+  .history { gap: 0; margin: 0; padding-right: 3px; }
+  #help { margin-left: 4px; }
+  main { display: flex; flex-direction: column; }
+  .workspace { width: 100%; order: -1; position: static; min-height: 490px; height: min(84dvh, 740px); }
+  .toolbar { gap: 4px; padding: 7px 11px; }
+  .toolbar button, .toolbar select { font-size: 12px; padding-inline: 7px; }
+  .orbit { padding-block: 6px; }
+  .strip { padding-block: 8px; }
+  #frames { gap: 7px; margin-top: 5px; }
+  #frames button { flex-basis: clamp(53px, 16.5vw, 75px); }
+  #frames button.long canvas { max-height: 80px; }
+  .sources, .controls { overflow: visible; border-left: 0; }
+  .sources { border-top: 1px solid var(--line); }
+  aside section { padding: 18px 22px; }
+  .presets { gap: 9px; grid-template-columns: repeat(4,minmax(0,85px)); justify-content: space-between; }
+  .presets span { font-size: 12px; }
+  .mark-body { display: block; }
+  .mark-body canvas { max-width: 100%; max-height: 45dvh; margin: 0 auto 15px; }
+  .mark-tools { width: 100%; min-width: min(70vw, 400px); }
+  dialog { padding: 16px; }
+  dialog.measurement:has(.mark-body:not([hidden])) { width: 95vw; }
+  .sheet-dialog canvas { max-width: 100%; }
+  .slider { margin-top: 14px; }
+  .slider input[type=range] { height: 23px; }
+  .slider input[type=number], .sequence input[type=number] { font-size: 16px; }
+  .slider input[type=number] { min-height: 28px; }
+  .slider label { font-size: 14px; }
+  #toast { width: max-content; max-width: 90%; }
+}
+@media (max-width: 552px) {
+  .brand { width: 100%; justify-content: center; }
+  header { gap: 8px; }
+  nav { width: 100%; justify-content: center; }
+  .history .icon { width: 28px; }
+  .workspace { height: min(77dvh, 655px); }
+}

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { deflateRawSync } from 'node:zlib';
+import { packMesh } from './tools/model.mjs';
+import { deflateRawSync, gzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { build, defineConfig, type Plugin } from 'vite';
 
@@ -31,14 +32,34 @@ const kod = (): Plugin => ({
   },
 });
 /** Tek HTML: betik ve biçem sayfanın içine girer. Betik en sonda: yükleme resmi ondan önce çizilir. */
-const tek = (): Plugin => ({
+const mesh = (): Plugin => ({
+  name: 'reference-mesh',
+  resolveId(id) { if (id === 'virtual:nobody-mesh') return '\0' + id; },
+  load(id) {
+    if (id !== '\0virtual:nobody-mesh') return;
+    const encoded = gzipSync(new Uint8Array(packMesh()), { level: 9 }).toString('base64');
+    return "export default '" + encoded + "';";
+  },
+});
+const tek = (page: string): Plugin => ({
   name: 'tek-dosya', enforce: 'post', apply: 'build',
   generateBundle(_, paket) {
-    const sayfa = paket['index.html']; if (sayfa?.type !== 'asset') throw new Error('tek-dosya: index.html yok'); let betik = '', bicem = '';
+    const sayfa = paket[page]; if (sayfa?.type !== 'asset') throw new Error('tek-dosya: index.html yok'); let betik = '', bicem = '';
     for (const [ad, f] of Object.entries(paket)) { if (f === sayfa) continue; if (f.type === 'chunk' && f.isEntry) betik += f.code; else if (f.type === 'asset' && ad.endsWith('.css')) bicem += String(f.source); else throw new Error(`tek-dosya: ${ad} dışarıda kaldı`); delete paket[ad]; }
+    const notice = ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'NOTICE.md']
+      .map(name => readFileSync(new URL(name, import.meta.url), 'utf8')).join('\n').replaceAll('--', '−−');
     const guvenli = betik.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-    sayfa.source = String(sayfa.source).replace(/\s*<script type="module"[^>]*src=[^>]*><\/script>/g, '').replace(/\s*<link rel="(stylesheet|modulepreload)"[^>]*>/g, '').replace('</head>', () => `<style>${bicem}</style>\n</head>`).replace('<noscript>', () => `<script type="module">${guvenli}</script>\n<noscript>`); /* 10 saniyelik söz betikten sonra gelir: yavaş bağlantıda sayfa inerken saymaya başlamasın */ if (!String(sayfa.source).includes(guvenli)) throw new Error('tek-dosya: index.html içinde <noscript> yok, betik konamadı');
+    sayfa.source = String(sayfa.source).replace('</html>', () => '<!--\n' + notice + '\n-->\n</html>').replace(/\s*<script type="module"[^>]*src=[^>]*><\/script>/g, '').replace(/\s*<link rel="(stylesheet|modulepreload)"[^>]*>/g, '').replace('</head>', () => `<style>${bicem}</style>\n</head>`).replace('<noscript>', () => `<script type="module">${guvenli}</script>\n<noscript>`); /* 10 saniyelik söz betikten sonra gelir: yavaş bağlantıda sayfa inerken saymaya başlamasın */ if (!String(sayfa.source).includes(guvenli)) throw new Error('tek-dosya: index.html içinde <noscript> yok, betik konamadı');
   },
 });
 /** Aletler (fener, su, fön, sıcaklık) kendiliğinden gelir, `?alet=0` kapatır. `ALET=0` ile derlenirse yalnız `?alet=1` ile gelirler. Yalnız sayfanın betiğine girer: işçilerin metni, dolayısıyla açılış deposunun sürümü iki derlemede aynıdır. */ const ALET = process.env.ALET !== '0';
-export default defineConfig({ base: './', define: { __ALET__: JSON.stringify(ALET) }, root: fileURLToPath(new URL('.', import.meta.url)), plugins: [kopru(), sade(), kod(), tek()], server: { host: '127.0.0.1', port: 5510 }, preview: { host: '127.0.0.1', port: 4510 }, build: { target: 'es2022', sourcemap: false } });
+export default defineConfig(({ mode }) => {
+  const studio = mode === 'studio', page = studio ? 'studio.html' : 'index.html';
+  return {
+    base: './', define: { __ALET__: JSON.stringify(ALET) }, root: fileURLToPath(new URL('.', import.meta.url)),
+    plugins: [kopru(), sade(), kod(), mesh(), tek(page)],
+    server: { host: '127.0.0.1', port: 5510 }, preview: { host: '127.0.0.1', port: 4510 },
+    build: { target: 'es2022', sourcemap: false, emptyOutDir: !studio,
+      rolldownOptions: { input: fileURLToPath(new URL('./' + page, import.meta.url)) } },
+  };
+});

@@ -47,12 +47,16 @@ export function measure(points: Point[]): Ratios {
 
 const rest = Float32Array.from(BASIS[2].flat(), v => v / 1000);
 /** Predict the same measurements from the exact named vertices used for calibration. */
-export function predict(age: number, shape: Shape): Ratios {
+export function landmarks(age: number, shape: Shape) {
   const w = agirlik(icYas(age)), pos = new Float32Array(rest.length);
   BASIS.forEach((row, j) => row.forEach((p, i) => p.forEach((v, k) => {
     pos[i * 3 + k] += w[j] * v / 1000;
   })));
   addField(pos, shapeField(rest, shape), karis(w, SAYI.boy));
+  return pos;
+}
+export function predict(age: number, shape: Shape): Ratios {
+  const pos = landmarks(age, shape);
   return measure(MARKS.map((_, i) => [pos[i * 3] * 1000, -pos[i * 3 + 1] * 1000]));
 }
 

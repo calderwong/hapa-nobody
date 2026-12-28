@@ -164,9 +164,10 @@ export function parseRecipe(text: string): Recipe {
 
 // Only resolved, bounded renderer numbers cross to the simulation. Never pass a
 // source, label or record ID to a URL, a compute worker or an IndexedDB entry.
-export function viewerPath(recipe: Recipe): string {
+export function viewerPath(recipe: Recipe, quality: 'reduced' | 'full' = 'reduced'): string {
   const r = validate(recipe);
-  return './index.html?yas=' + r.view.age + '&hafif=1#face1=' + encodeURIComponent(JSON.stringify(resolve(r)));
+  const viewer = quality === 'reduced' ? '&hafif=1&isci=2' : '&hafif=0';
+  return './index.html?yas=' + r.view.age + viewer + '#face1=' + encodeURIComponent(JSON.stringify(resolve(r)));
 }
 export function readFace(hash: string): Identity | undefined {
   if (!/^#face/i.test(hash)) return;
