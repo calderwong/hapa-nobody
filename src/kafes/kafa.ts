@@ -35,9 +35,9 @@ export interface Temel { sabit: Omit<KafaEk, 'konum'>; kur: (yas: number, ham?: 
  */
 export function kafaKur(kisi?: Kisi, sec: Secenek = {}): KafaEk {
   const b = Object.keys(sec).length ? temelKur(sec) : (temel ??= temelKur()), t = performance.now(), yas = kisi?.yas ?? ADAM_YAS, konum = konumKur(b, yas);
-  if (hasShape(kisi?.shape)) {
+  if (hasShape(kisi?.shape, kisi?.traits)) {
     const rest = yas === ADAM_YAS ? konum : konumKur(b, ADAM_YAS);
-    addField(konum, shapeField(rest, kisi.shape), karis(agirlik(yas), SAYI.boy));
+    addField(konum, shapeField(rest, kisi.shape, kisi.traits), karis(agirlik(yas), SAYI.boy));
   }
   b.sabit.olay.yas = Math.round(performance.now() - t); if (yas === ADAM_YAS) return { ...b.sabit, konum }; const [L, R] = b.goz(yas).map((m) => ({ merkez: m.map((v) => v / 1000) as V3, yaricap: GOZ_R / 1000 })); return { ...b.sabit, konum, goz: { L, R } };
 }
@@ -48,8 +48,8 @@ export const yasKonum = (yas: number): Float32Array => konumKur((temel ??= temel
 export function yasAlan(kisi?: Kisi): Float32Array<ArrayBuffer> { const b = (temel ??= temelKur()), a = b.asil, n = 3 * a.length, o = new Float32Array(3 * n); b.fark().forEach((f, s) => { for (let i = 0, j = s * n; i < a.length; i++, j += 3) { const v = 3 * a[i]; o[j] = f[v] / 1000; o[j + 1] = f[v + 1] / 1000; o[j + 2] = f[v + 2] / 1000; } });
   // At a key age the GPU adds this delta to the *already shaped* base.
   // Correct only for the age's size change. Otherwise the edit would be doubled.
-  if (hasShape(kisi?.shape)) {
-    const field = shapeField(konumKur(b, ADAM_YAS), kisi.shape);
+  if (hasShape(kisi?.shape, kisi?.traits)) {
+    const field = shapeField(konumKur(b, ADAM_YAS), kisi.shape, kisi.traits);
     SIRA.forEach((anchor, j) => {
       const correction = SAYI.boy[anchor] - 1;
       if (correction) addField(o.subarray(n * j, n * (j + 1)), field, correction);

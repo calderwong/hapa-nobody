@@ -6,7 +6,7 @@ import { type KilHazir, kilHazirla } from './hazir.ts';
 import { KAPSAMA_WGSL } from './kapsama.ts';
 import { KELIME, type Teller } from './kok.ts';
 import kod from './kil.wgsl?raw';
-import { hairConstant } from '../identity/hair.ts';
+import { groomConstant, hairConstant } from '../identity/hair.ts';
 import { yakinPay } from './yakin.ts';
 import { onDeri } from './tutam.ts'; import { ardina, deriPay, gencSac, sigdir, PARCA_SON, yasAgirlik, YAS58, YASDERI_WGSL, yasMaske, yasMaskeHazirla, YAS_WGSL } from './yas.ts';
 
@@ -20,7 +20,7 @@ export interface KilHedef { renk: GPUTexture; derinlik: GPUTexture; cikis: GPUTe
 export interface KilKonum { konum: GPUBuffer; normal: GPUBuffer }
 /** sh: ortam ışığı (ışınım, 9 katsayı × rgb, Ramamoorthi sırası 00, 1−1, 10, 11, 2−2, 2−1, 20, 21, 22). deri: yanağın ortalama yansıtması. */
 export interface KilOrtam { sh: V3[]; deri: V3 }
-export interface KilSecenek { hair?: Kisi['hair']; /** `fn gor(isik: u32, p: vec3f, N: vec3f, w: vec3f) -> f32` + varsa @group(1) bağlamaları: başın gölgesi. */ gor?: { wgsl: string; kaynak?: () => Record<number, Bag> }; /** Deri derinliği ters izdüşüm derinliğidir (uzak 0) ve doku depth32float: yakın düzlem, m. Yoksa kameradan doğrusal uzaklık (r32float). derinlikCikis: yakın düzlem verildiyse r32uint (derinliğin bitleri), yoksa r32float. */ yakin?: number }
+export interface KilSecenek { hair?: Kisi['hair']; groom?: Kisi['groom']; /** `fn gor(isik: u32, p: vec3f, N: vec3f, w: vec3f) -> f32` + varsa @group(1) bağlamaları: başın gölgesi. */ gor?: { wgsl: string; kaynak?: () => Record<number, Bag> }; /** Deri derinliği ters izdüşüm derinliğidir (uzak 0) ve doku depth32float: yakın düzlem, m. Yoksa kameradan doğrusal uzaklık (r32float). derinlikCikis: yakın düzlem verildiyse r32uint (derinliğin bitleri), yoksa r32float. */ yakin?: number }
 const AYVA_SON = 24000, /** katmanda piksel başına sözcük */ KAT = 6; // kil.wgsl ile aynı
 /** Yüzün kenarındaki ayva tüyünün (58'in tablosu) o yaştaki kalınlık payı. Gençlerin kendi ince tüyü ayrıca çizilir (yas.ts GENCAYVA): ikisi üst üste binince 8 yaşta yanağın kulağa dönen kenarında ak-mavi tırtıklı bir şerit oluyordu. 58'de tam 1. */
 const siluetTuyu = (y: number): number => { const A = [[8, 0], [24, 0.45], [YAS58, 1], [90, 0.7]], i = y < 24 ? 0 : y < YAS58 ? 1 : 2, [[a, p], [b, q]] = [A[i], A[i + 1]]; return p + (q - p) * Math.min(1, Math.max(0, (y - a) / (b - a))); };
@@ -35,7 +35,7 @@ fn zYaz(p: vec2i, z: f32) { textureStore(cikisZ, p, vec4f(z, 0.0, 0.0, 0.0)); }
 fn deriz(p: vec2i) -> f32 { return textureLoad(deriZ, p, 0).x; }
 fn derinCik(z: f32, zd: f32, p: vec2i) -> f32 { return z; }`);
 /** Bütün gölgelendirici metni; uzak karoların `birlestir`i yakın eşinden türetilir. */
-export const KIL_KOD = (yakin?: number, hair?: Kisi['hair']): string => { const y = kod.slice(kod.indexOf('@compute @workgroup_size(8, 8) fn birlestirY')); return `${KAPSAMA_WGSL}\n${hairConstant(hair)}\n${kod}\n${y.replace('fn birlestirY', 'fn birlestir').replace(/\bY_/g, 'U_').replace(/\bYAKIN\b/g, 'false')}\n${DERIZ(yakin)}`; };
+export const KIL_KOD = (yakin?: number, hair?: Kisi['hair'], groom?: Kisi['groom']): string => { const y = kod.slice(kod.indexOf('@compute @workgroup_size(8, 8) fn birlestirY')); return `${KAPSAMA_WGSL}\n${hairConstant(hair)}\n${groomConstant(groom)}\n${kod}\n${y.replace('fn birlestirY', 'fn birlestir').replace(/\bY_/g, 'U_').replace(/\bYAKIN\b/g, 'false')}\n${DERIZ(yakin)}`; };
 const cepheE = (a: number, b: number, d: number): number => { const x = a / d, y = b / d, p = Math.hypot(1, x), q = Math.hypot(1, y); return 2 * ((x / p) * Math.atan(y / p) + (y / q) * Math.atan(x / q)); }, uz = (a: V3): number => Math.hypot(...a);
 
 export class Kil {
@@ -45,7 +45,7 @@ export class Kil {
   hazir!: KilHazir;
   private constructor(private readonly g: Gpu, readonly teller: Teller, private readonly s: KilSecenek) {}
   static async kur(g: Gpu, kafa: Kafa, kisi: Kisi, s: KilSecenek = {}, hazir?: KilHazir): Promise<Kil> {
-    const Z = hazir ?? (await kilHazirla(kafa, kisi)), k = new Kil(g, Z.teller, s); k.hazir = Z; Z.teller.genc = sigdir(Z.teller.genc, PARCA_SON - 2 * AYVA_SON - Z.teller.parca.length); const T = ardina(Z.teller, Z.teller.genc), n = T.nokta.length; k.sayi = { ...(k.sayi58 = { tel: Z.teller.kok.sayi, parca: Z.teller.parca.length, nokta: Z.teller.nokta.length }) }; k.tam = { tel: T.tel, sayi: T.sayi, parca: T.parca.length, nokta: n, gs: gencSac(Z.teller.genc), uv: kafa.uv, ucgen: kafa.ucgen, konum: kafa.konum }; const hatP = Kil.hatlar(g, { ...s, hair: kisi.hair }), B = GPUBufferUsage; hatP.catch(() => {});
+    const Z = hazir ?? (await kilHazirla(kafa, kisi)), k = new Kil(g, Z.teller, s); k.hazir = Z; Z.teller.genc = sigdir(Z.teller.genc, PARCA_SON - 2 * AYVA_SON - Z.teller.parca.length); const T = ardina(Z.teller, Z.teller.genc), n = T.nokta.length; k.sayi = { ...(k.sayi58 = { tel: Z.teller.kok.sayi, parca: Z.teller.parca.length, nokta: Z.teller.nokta.length }) }; k.tam = { tel: T.tel, sayi: T.sayi, parca: T.parca.length, nokta: n, gs: gencSac(Z.teller.genc), uv: kafa.uv, ucgen: kafa.ucgen, konum: kafa.konum }; const hatP = Kil.hatlar(g, { ...s, hair: kisi.hair, groom: kisi.groom }), B = GPUBufferUsage; hatP.catch(() => {});
     if (Z.teller.parca.length + 2 * AYVA_SON > 1 << 19) throw new Error(`kıl: ${Z.teller.parca.length} parça, katmanın 19 bitine sığmıyor`);
     k.p = await hatP;
     Object.assign(k.b, { kare: g.duzgun(k.kare.byteLength), tel: g.tampon(T.tel), bilgi: g.tampon(T.nokta), parca: g.tampon(T.parca), ucgen: g.sabit(kafa.ucgen), ...Kil.kareler(g, n, T.sayi), ayva: g.tampon(Z.ayva), dilim: g.tampon(16e6), sayac: g.tampon(16), dolayli: g.tampon(64, B.STORAGE | B.INDIRECT | B.COPY_SRC) });
@@ -54,8 +54,8 @@ export class Kil {
     const d = (v: Uint8Array<ArrayBuffer>): GPUTexture => { const y = Math.sqrt(v.length / 4), t = g.doku([y, y], 'rgba8unorm'); g.d.queue.writeTexture({ texture: t }, v, { bytesPerRow: y * 4 }, [y, y]); return t; }; k.deri = k.deri58 = { tau: d(Z.tau), kok: d(Z.kok) }; k.onDeriYaz(1); if (Kil.ILKYAS !== YAS58) k.yasla(Kil.ILKYAS); return k;
   }
   /** Kılın bütün hatları. Sayfa bunu teller hesaplanırken çağırır (2,3 sn'lik derleme yüzü ardından bekletmesin); `kur` aynı metni isteyince hazırını alır. Düşen istek saklanmaz. */
-  static hatlar(g: Gpu, s: Pick<KilSecenek, 'yakin' | 'gor' | 'hair'> = {}): Promise<Record<string, GPUComputePipeline>> {
-    const kod = `${KIL_KOD(s.yakin, s.hair)}\n${s.gor?.wgsl ?? GOR}`, H = Kil.onden.get(g.d) ?? new Map<string, Promise<Record<string, GPUComputePipeline>>>(); Kil.onden.set(g.d, H); let p = H.get(kod);
+  static hatlar(g: Gpu, s: Pick<KilSecenek, 'yakin' | 'gor' | 'hair' | 'groom'> = {}): Promise<Record<string, GPUComputePipeline>> {
+    const kod = `${KIL_KOD(s.yakin, s.hair, s.groom)}\n${s.gor?.wgsl ?? GOR}`, H = Kil.onden.get(g.d) ?? new Map<string, Promise<Record<string, GPUComputePipeline>>>(); Kil.onden.set(g.d, H); let p = H.get(kod);
     if (!p) { const mP = g.modul(kod, 'kil'); H.set(kod, p = mP.then(async (m) => Object.fromEntries(await Promise.all(['tabloKur', 'albumKur', ...Kil.GECIS].map(async (a) => [a, await g.boru(m, a)] as const))))); p.catch(() => H.delete(kod)); } return p;
   }
   private static onden = new WeakMap<GPUDevice, Map<string, Promise<Record<string, GPUComputePipeline>>>>();

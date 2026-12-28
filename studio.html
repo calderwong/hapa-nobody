@@ -40,6 +40,7 @@
         <div id="presets" class="presets"></div>
         <div class="row seed"><label for="seed">Seed</label><input id="seed" type="number" min="0" max="999999" inputmode="numeric"><button id="shuffle" aria-label="New random identity" title="New identity with the same view and dials"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3l-4-4m4 4-4 4M3 18h3q2 0 4-3m4-6q2-3 4-3h3l-4-4m4 4-4 4"/></svg>New</button></div>
         <div id="core"></div>
+        <button class="wide" id="generate-cast">Generate a cast</button>
       </section>
       <section class="ref-panel">
         <div class="row"><h2>References</h2><span class="mono quiet" id="ref-count">0 / 4</span></div>
@@ -127,19 +128,23 @@
         <div class="row seed"><label for="motion-seed">Motion seed</label><input id="motion-seed" type="number" min="0" max="999999" inputmode="numeric">
           <button id="reseed" aria-label="Randomize motion seed">New</button></div>
         <label class="follow"><input type="checkbox" id="linked" checked> Use the identity seed</label>
-        <p class="subtle">100 is the original setting for this age. Save recipe keeps these controls. Replay starts the same idle sequence. Turn off pointer tracking for an uninterrupted take.</p>
+        <p class="subtle">100% is the original setting for this age. Set Idle start above 4 s to begin after the greeting. Save recipe keeps these controls. Replay starts the same idle sequence. Turn off pointer tracking for an uninterrupted take.</p>
         <p class="subtle">Frame PNG saves the pose on screen. Regular exports and the strip below the portrait use the neutral mesh.</p>
       </section>
       <section id="shape" role="tabpanel" aria-labelledby="tab-shape">
         <div class="row"><h2>Proportions</h2><button class="text" id="zero">Zero trims</button></div>
         <div id="features"></div>
         <p class="subtle">Trims adjust the seed and reference blend. Double-click a slider to reset its trim.</p>
+        <h3>Additional features</h3>
+        <div id="traits"></div>
+        <p class="subtle">These sculpt the head directly. A reference fit never overwrites them.</p>
       </section>
       <section id="look" role="tabpanel" aria-labelledby="tab-look" hidden>
         <div class="row"><h2>Appearance</h2><button class="text" id="reset-look">Reset look</button></div>
         <div class="row field"><label for="iris">Iris</label><select id="iris"><option value="hazel">Hazel</option><option value="brown">Brown</option><option value="green">Green</option><option value="blue">Blue</option></select></div>
         <div class="row field"><label for="hair">Hair tone</label><select id="hair"><option value="natural">Original</option><option value="ebony">Ebony</option><option value="chestnut">Chestnut</option><option value="copper">Copper</option><option value="blond">Blond</option><option value="silver">Silver</option></select></div>
-        <p class="subtle">Preview uses a soft tint. Individual strands appear in the simulation.</p>
+        <div id="groom"></div>
+        <p class="subtle">100% keeps the original growth at this age. The quick preview uses a lighter set of strands.</p>
         <div id="skin"></div>
         <h3>Camera</h3>
         <div id="camera"></div>

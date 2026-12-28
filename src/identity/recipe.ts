@@ -1,3 +1,4 @@
+import { traitsFrom, traitKeys, readGroom, type Groom, type Traits } from './traits.ts';
 import { readMotion, type Motion } from './motion.ts';
 import { AXES, shapeFrom, type Shape } from './shape.ts';
 import { FIT_KEYS, LIMITS, PROFILE_KEYS, PROFILE_LIMITS, fit, type Reference } from './reference.ts';
@@ -31,6 +32,8 @@ export interface Identity {
   iris: typeof IRIS[number];
   hair?: Hair;
   motion?: Motion;
+  traits?: Traits;
+  groom?: Groom;
 }
 export interface Recipe extends Identity {
   schema: typeof SCHEMA | typeof EDIT_SCHEMA;
@@ -92,6 +95,8 @@ export function resolve(r: Recipe): Identity {
   }
   return {
     seed: r.seed, iris: r.iris,
+    ...(r.traits ? { traits: { ...r.traits } } : {}),
+    ...(r.groom ? { groom: { ...r.groom } } : {}),
     ...(r.motion ? { motion: { ...r.motion } } : {}),
     ...(r.hair && r.hair !== 'natural' ? { hair: r.hair } : {}),
     shape: shapeFrom(k => adjusted(k, r.shape[k], keys.some(a => a === k) ? target[k] : undefined)),
@@ -149,6 +154,7 @@ function readReference(value: unknown, i: number): Reference {
 const IDENTITY_KEYS = ['seed', 'shape', 'pigment', 'flush', 'iris'] as const;
 function readIdentity(p: Record<string, unknown>, precise: boolean): Identity {
   const s = object(p.shape, AXES, 'shape');
+  const traits = Object.hasOwn(p, 'traits') ? object(p.traits, traitKeys, 'traits') : undefined;
   function trim(value: unknown, field: string) {
     const v = number(value, field, -100, 100, !precise);
     if (!Number.isInteger(v * 10)) fail(field, 'supports one decimal place.');
@@ -157,6 +163,8 @@ function readIdentity(p: Record<string, unknown>, precise: boolean): Identity {
   return {
     seed: number(p.seed, 'seed', 0, 999999),
     shape: shapeFrom(k => trim(s[k], k)),
+    ...(traits ? { traits: traitsFrom(k => trim(traits[k], k)) } : {}),
+    ...(Object.hasOwn(p, 'groom') ? { groom: readGroom(p.groom) } : {}),
     pigment: trim(p.pigment, 'pigment'),
     flush: trim(p.flush, 'flush'),
     ...(Object.hasOwn(p, 'hair') ? { hair: option(p.hair, 'hair', HAIR) } : {}),
@@ -168,7 +176,8 @@ export function validate(input: unknown): Recipe {
   const extended = !!input && typeof input === 'object' && 'schema' in input && input.schema === EDIT_SCHEMA;
   const fields = [...IDENTITY_KEYS, 'schema', 'id', 'name', 'variation', 'references', 'influence', 'view', 'sheet'];
   if (extended) fields.push('detail', 'hair');
-  if (extended && Object.hasOwn(input as object, 'motion')) fields.push('motion');
+  if (extended) for (const field of ['motion','traits','groom'])
+    if (Object.hasOwn(input as object, field)) fields.push(field);
   const p = object(input, fields, 'recipe');
   if (p.schema !== SCHEMA && !extended) fail('Schema', 'is unsupported. Expected an identity recipe.');
   let detail: DetailOptions | undefined;
@@ -253,6 +262,7 @@ export function readFace(hash: string): Identity | undefined {
   const data = JSON.parse(decodeURIComponent(hash.slice(7)));
   const fields: string[] = [...IDENTITY_KEYS];
   if (data && Object.hasOwn(data, 'hair')) fields.push('hair');
-  if (data && Object.hasOwn(data, 'motion')) fields.push('motion');
+  if (data) for (const field of ['motion','traits','groom'])
+    if (Object.hasOwn(data, field)) fields.push(field);
   return readIdentity(object(data, fields, 'face'), true);
 }

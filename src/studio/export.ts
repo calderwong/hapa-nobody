@@ -19,7 +19,7 @@ const tick = () => new Promise<void>(resolve => requestAnimationFrame(() => reso
 export function describe(out: Plan) {
   return out.shots.length + (out.shots.length === 1 ? ' view' : ' views') + '  ·  ' + out.width + ' × ' + out.height + ' px';
 }
-export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'preview', group?: Lineup) {
+export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'preview', group?: Lineup, inMotion?: () => void) {
   const { content, signal, close } = modal(group ? 'Identity comparison' : initial === 'preview' ? 'Sheet preview' : 'Export references',
     initial === 'preview' ? 'sheet-dialog' : 'export-dialog');
   const out = group ? planLineup(group) : plan(recipe);
@@ -95,6 +95,10 @@ export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'pre
               finally { saveGroup.disabled = false; }
             });
             options.append(saveGroup);
+            if (inMotion) options.prepend(button('See in motion', () => {
+              content.closest('dialog')!.addEventListener('close',inMotion,{once:true});
+              close();
+            }, 'primary'));
           }
           return;
         }
@@ -145,6 +149,7 @@ export function simulationDialog(r: Recipe, remember: (value: DetailOptions) => 
   const type = r.sheet.layout === 'lights' ? 'light directions' : 'angles';
   content.append(el('p', 'Open ' + r.name + ' at age ' + r.view.age + ' in the WebGPU simulation. It can take tens of seconds and several GB of memory. The default uses reduced settings and two compute workers. Keep index.html beside studio.html.'),
     el('h3', 'Capture without reloading'),
+    el('p', 'Use Motion to change the idle, direct a gesture or load a saved take and export a silent WebM. Choose Studio camera & light for matching clips.'),
     el('p', 'Save the live frame, or freeze one expression and render ' + r.sheet.angles.length + ' ' + type + ' at ' + r.sheet.size + ' px wide. The ZIP includes PNGs, a sheet and a new identity with the exact blended settings. It uses the current age, studio shot settings and the simulation’s own skin, hair and backdrop.', 'subtle'),
     el('p', 'For age or seed sweeps, use Export in the studio. The simulation link contains numeric settings and excludes names, images, fingerprints and measurements.', 'subtle'),
     label, mode, el('p', 'Changes carry into Save recipe. Open a detailed ZIP’s manifest.json in the studio to edit the captured face. Gaze and expression are live.', 'subtle'), a);
@@ -154,6 +159,9 @@ export function helpDialog() {
   const { content } = modal('Working with identities');
   for (const [title, info] of [
     ['Start with a face', 'Choose a starting face, then use New to change the seed while keeping your trims, references and shot setup. Variation controls the strength of the seed. Duplicate keeps the appearance and assigns a new identity ID.'],
+    ['Generate a cast', 'Keep your current face and generate three alternatives. Adjust Spread and turn off categories to keep their settings. Next cast changes the seed. Save lineup before choosing Edit under a person.'],
+    ['Direct the performance', 'Motion controls gesture and timing. Idle start skips ahead in the original behavior. Side by side compares an idle or a saved take. Pose sheet finds distinct expressions and accepts exact frame numbers.'],
+    ['Record a take', 'Save the timing as JSON. Load it on another identity for an animated clip or in the detailed viewer under Motion. Each face keeps its own structure.'],
     ['Work from references', 'Add up to four front views or profiles of the same subject. Mark the indicated points. Weight sets the contribution of each view to its measured features. Influence blends fitted proportions with the seed. A single template limits the likeness.'],
     ['Compose the shot', 'Drag the head, use the arrow keys or pick a frame below it. Change lens, iris, hair tone, skin and lighting in Look. Shape trims always apply after the reference blend. Compare original temporarily shows the upstream head at the selected age.'],
     ['Compare identities', 'In Sheet, compare up to four saved faces with the current one using its light and camera. Select individual ages to retain the age on each recipe. Open a saved lineup to repeat the comparison.'],

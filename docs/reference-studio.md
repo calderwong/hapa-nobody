@@ -25,6 +25,14 @@ Open `dist/studio.html` in a modern browser. Keep `dist/index.html` in the same 
 4. **Save recipe** writes a small JSON file. Keep this file for future changes. **Export → Reference pack** adds each shot as a PNG, a captioned or uncaptioned sheet, a reusable setup and a manifest.
 5. **Open recipe** brings the face back. Undo and redo keep up to 60 changes in the current session. Closing the page clears unsaved edits. A comparison with Original only changes the preview.
 
+## Generate a cast
+
+**Generate a cast** puts the current face first and makes three more. Try **Next cast** or type a cast seed. **Spread** changes how far the features move away from the starting face. Uncheck **Complexion & eyes**, **Grooming** or **Idle styles** to keep that category. With independent idles enabled, the generated faces enter the performance at staggered times. Choose **Same performance** to compare proportions without differences in acting.
+
+The same source recipe, cast seed, spread and switches reproduce the same choices. Each new cast gets distinct record IDs. The faces keep your camera, age and references. At full influence the generator retains the original trims on measured proportions. Additional sculpting can still affect the landmarks. Check **Current error** when a close fit matters. Fine details such as pores can vary even at zero spread.
+
+Choose **Edit** below any face to work on that person. **Save lineup** keeps the editable cast and its original idle settings, even while previewing a shared take. Save it before leaving the comparison. Reopen the lineup with **Open recipe → See in motion**, or save a neutral comparison with **Still sheet**.
+
 ## Make a face from references
 
 To practice with no outside files, choose **Add reference → Try a sample → Place sample marks → Use measurements**. Try the profile option too. These samples are projections from the model and have known landmarks. A real photograph will be less cooperative.
@@ -48,7 +56,7 @@ Open **Motion** and let the portrait sit for half a minute. The idle engine sche
 
 **Pause** holds the current expression while you change the camera. Space does the same when the portrait has focus. **Neutral** shows the unanimated surface used by the shot strip, regular still exports and OBJ. **Frame PNG** saves the live pose at the sheet width. The viewer stops advancing behind a dialog or hidden tab. Reduced-motion users start on Neutral and can press Play.
 
-**Side by side** compares the original with the current face. Choose **Original + studio faces** for a cast, or add up to three saved recipes. Same performance shares the lead actor, age and camera. Individual performances use each recipe’s own settings. **Save lineup** preserves the recipes in that comparison, with the shared age and fixed motion seed when synchronized.
+**Side by side** compares the original with the current face. Choose **Original + studio faces** for a cast, or add up to three saved recipes. Same performance shares the lead actor, age and camera. Individual performances use each recipe’s own settings. **Load take** plays a saved performance on everyone. In a basic synchronized comparison **Save lineup** stores the shared age and fixed motion seed. Generated casts and imported lineups keep their original settings.
 
 ### Directing a face
 
@@ -66,6 +74,8 @@ Style is a starting point. Each dial is a percentage relative to the original be
 
 **Save recipe** stores these settings. By default each identity gets its own behavior stream. Uncheck **Use the identity seed** to choose a motion seed without changing appearance. Select **New** beside the motion seed for a fresh sequence. To repeat an idle exactly, turn **Follow pointer** off, click **Replay**, then leave the face untouched. A recipe starts a performance from the beginning. It does not store the elapsed time or input history.
 
+**Idle start** runs the actor for 0–20 seconds before the first frame. At zero the original greeting plays. Try 6 seconds to open on an idle. This offset belongs to the saved motion settings. It does not move the take’s cue times.
+
 ### Reusing a take
 
 1. Open **Record a take**. Choose 4, 8 or 12 seconds. Leave both cues on Natural idle for an uninterrupted performance. Otherwise choose actions at the two labeled times. Play or scrub the preview.
@@ -74,11 +84,19 @@ Style is a starting point. Each dial is a percentage relative to the original be
 
 For higher detail, open the simulation, then its **Motion** panel. Direct the same native gestures and tune the same controls while the face stays loaded. Pause to hold a pose, capture a PNG or make a detailed set. **Restore** brings back the initial dials. Changes there travel in the captured ZIP’s identity recipe.
 
+### Pull expression references from motion
+
+Choose **Pose sheet** in a take or comparison. Load a saved take first for identical cues across several people. Otherwise a comparison starts a fresh idle with the settings of the leading actor. Each row represents one person. The first recipe supplies the camera and light. The take sets everyone's age.
+
+**Find expressions** samples the actual head, eyes, jaw, breathing and muscle movement. It selects four distinct moments including the initial frame and reserves a response for each cue. **Even spacing** distributes the frames through the clip. For exact choices, enter zero-based frame numbers separated by commas and press **Render frames**. Use up to eight for one person or five per row for a cast. Frame 24 is one second into the clip. A four-second take ends at 95.
+
+**Save poses ZIP** includes the identity or lineup, take, camera setup, captioned sheet, individual PNGs and a manifest mapping each image to its frame. For the same sheet again, keep the same version and use the frame numbers recorded under `moments`.
+
 ### Film the detailed face
 
 In **Open simulation → Motion**, choose **Load take**, select a saved `.nobody-take.json` and press **Export WebM**. One silent track runs at 24 fps and 512 × 640. With no file, the button records a four-second idle using the current dials and age. With a file, the age, motion seed, dials, duration and cues come from that take. **Clear** switches back to the live settings.
 
-The face, camera and scene belong to the simulation you opened. Use the default camera across faces for a consistent comparison. The fixed 120 Hz controller drives the same movement as in Studio. The detailed skin responds physically and is allowed to settle before frame one. Hair, light, previous scene interaction and GPU timing can change pixels. The clip starts from the seeded performance, so it does not record freehand mouse input or copy a paused frame. The worker encodes one frame at a time. It pauses live interaction during the export and restores the live age and controls afterward. **Cancel** or hide the page to interrupt it. A WebCodecs VP8 encoder in a dedicated worker is required. If it is unavailable, use the Studio animated PNG or save a detailed still.
+**Studio camera & light** applies the launch recipe's framing and lighting. The camera stays fixed while the head moves. **Live viewer camera & light** records from the angle you have chosen in the simulation. The fixed 120 Hz controller drives the same movement as in Studio. The detailed skin responds physically and is allowed to settle before frame one. Hair, light, previous scene interaction and GPU timing can change pixels. The clip starts from the seeded performance, so it does not record freehand mouse input or copy a paused frame. The worker encodes one frame at a time. It pauses live interaction during the export and restores the live age and controls afterward. **Cancel** or hide the page to interrupt it. A WebCodecs VP8 encoder in a dedicated worker is required. If it is unavailable, use the Studio animated PNG or save a detailed still.
 
 ## What each dial changes
 
@@ -88,7 +106,9 @@ The face, camera and scene belong to the simulation you opened. Use the default 
 | Seed variation | 0–100%. Zero suppresses random changes to shape and complexion. Fine surface grain and simulation details still use the seed. |
 | Reference influence | 0–100%. Blends the fit into features observed by active references. Unmeasured features keep their seeded values. |
 | Shape | Ten trims from −100 to 100. A zero trim keeps the current blend. The endpoints reach the allowed extremes. Hover for the combined value. |
-| Appearance | Pigment and flush from −100 to 100, four iris colors and six hair tone choices including Original. The preview tints coverage masks. WebGPU shades individual scalp and brow strands while retaining age-related greying. |
+| Additional features | Seven independent trims from −100 to 100 control the temples, outer brow lift, nose tip, cheekbones, jaw angle, chin width and ear projection. |
+| Appearance | Pigment and flush from −100 to 100, four iris colors and six hair tones including Original. |
+| Grooming | Hair length 8–140%, stubble length 0–160% and brow thickness 35–135%. 100% retains the age-specific strand settings. The growth pattern and follicle maps stay in place. The animated CPU portrait approximates rooted strands. Neutral legacy stills retain their earlier masks until you adjust grooming. The simulation keeps the native strand shading and greying. |
 | Camera | Age 8–90, horizontal turn ±180°, tilt ±40°, zoom 75–150%, lens 35–180 mm or orthographic. |
 | Light | Direction ±180°, elevation −30° to 85°, fill 0–100%. |
 | Surface | Portrait, clay, wire, depth or camera-space normals. Slate, paper or transparent background. Depth is a normalized visual guide. Normals and depth are 8-bit previews with antialiased edges. |
@@ -127,6 +147,17 @@ node tools/reference.mjs --input exports/vale/identity.nobody.json \
   --setup exports/rowan/setup.nobody-shots.json --layout matrix \
   --angles=-90,0,90 --ages 24,48,72 --size 640 --out exports/ages
 
+# Generate three variations from one face, keeping the original grooming.
+npm run references -- --preset Vale --cast-seed 117 --spread 85 --keep grooming --out exports/cast
+
+# Author a new identity with a different idle and sculpted features.
+npm run references -- --preset Sen --traits arch=40,tip=-23 --groom scalp=36,stubble=0 \
+  --style Listening --motion seed=482,offset=6,attention=128 --out exports/listener
+
+# Reuse a saved Studio take across that cast. Omit --frames for automatic selection.
+npm run references -- --input exports/cast/lineup.nobody.json --take my.nobody-take.json \
+  --frames 0,22,37,70 --size 384 --out exports/expressions
+
 # Compare two saved people at the same age and under the same light.
 node tools/reference.mjs --input exports/rowan/identity.nobody.json \
   --compare exports/vale/identity.nobody.json --turns \
@@ -151,11 +182,11 @@ Input images stay in the local marking session. Closing it releases the canvases
 
 | File | Contents |
 | --- | --- |
-| `identity.nobody.json` | `hapa-nobody/identity@1`, or `@2` for optional motion, hair tone, detailed options and tenth-precision capture values. Both versions open in Studio and the CLI. |
+| `identity.nobody.json` | `hapa-nobody/identity@1`, or `@2` for optional motion, additional features, grooming, hair tone, detailed options and tenth-precision capture values. Both versions open in Studio and the CLI. |
 | `*.nobody-take.json` | `hapa-nobody/take@1` with fixed behavior seed, age, two optional native actions, dials and length. No source or subject measurements. |
 | `setup.nobody-shots.json` | `hapa-nobody/shots@1` with view and sheet settings only. |
 | `lineup.nobody.json` | `hapa-nobody/lineup@1` ordered recipes and age/pose choices. Repeated IDs can represent different revisions. |
-| `manifest.json` | A list of resolved frames and their positions in the sheet for Studio. Detailed captures use `hapa-nobody/detail@2` with an embedded replay recipe. |
+| `manifest.json` | A list of resolved frames and their positions in the sheet for Studio. Pose sheets use `hapa-nobody/pose-sheet@1` and store exact moments at 24 fps. Detailed captures use `hapa-nobody/detail@2` with an embedded replay recipe. |
 
 Simulation links include bounded camera and resolved face parameters. They omit photos, original IDs, names, source hashes and landmark measurements. Treat the parameters themselves as identifying if relevant. The original viewer may cache startup data in IndexedDB. Custom faces bypass the large derived cache to prevent cross-identity reuse and per-person disk growth. They still incur a full simulation startup per new face.
 
@@ -183,6 +214,8 @@ The generated motion data is an application asset derived from the same licensed
 | `src/identity/shape.ts`, `src/kafes/kafa.ts` and `src/yas/` | Apply a smooth position-based displacement to the 58-year rest surface and scale it with the age field. Protect eye contact and the neck seam. Preserve topology, UV assignments and the original `Kisi.ad` lookup key. |
 | `tools/model.mjs`, `tools/occlusion.mjs` and `vite.config.ts` | At build time pack the existing 27,841-vertex proxy, three age deltas, masks and occlusion. Store coordinates in 0.01 mm units and embed the compressed data in Studio. |
 | `src/identity/motion.ts`, `src/motion/` and `src/sayfa/hal.ts` | Validate motion settings and portable takes. Run the native actor and apply the chosen dials after age interpolation. |
+| `src/identity/cast.ts`, `traits.ts` and `src/studio/fibers.ts` | Generate independent alternatives, control sculpt and grooming, and attach preview strands to moving triangles. |
+| `src/motion/poses.ts` and `src/studio/pose-print.ts` | Sample the performance clock, select expressions and reproduce timed sheets in both the editor and CLI. |
 | `src/studio/rig.ts`, `mouth.ts` and `tools/bake-motion.mjs` | Calibrate and apply lightweight 3D facial responses and mouth geometry. |
 | `src/studio/` and `tools/reference.mjs` | Reuse the CPU projection, rasterizer, materials, captions, shot planning and export geometry in the browser and CLI. |
 | `src/sayfa/`, `src/cizici/`, `src/kil/` and `src/doku/` | Send validated inputs to the scene and compute workers. The detailed path uses the 165,855-vertex head, original simulation, strand shading and multisampled captures. Restore live drawing after the series. |

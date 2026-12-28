@@ -3,7 +3,7 @@ import './responsive.css';
 import packed from 'virtual:nobody-mesh';
 import { decodeMesh, type Mesh } from './model.ts';
 import { original, validate, parseRecipe, parseSetup, applySetup, shotSetup, newId, upgrade, MAX_BYTES, type Recipe } from '../identity/recipe.ts';
-import { LINEUP, lineup, MAX_DOCUMENT, parseDocument } from '../identity/lineup.ts';
+import { LINEUP, lineup, MAX_DOCUMENT, parseDocument, type Lineup } from '../identity/lineup.ts';
 import { shapeFrom } from '../identity/shape.ts';
 import { preset, shotPreset } from '../identity/shots.ts';
 import { History } from './history.ts';
@@ -93,11 +93,12 @@ function start(mesh: Mesh, rig: Rig) {
     if (!r.variation) r.variation = 50;
   });
   btn('duplicate').onclick = () => change(r => { r.id = newId(); r.name = r.name.slice(0, 41) + ' copy'; });
-  btn('zero').onclick = () => change(r => r.shape = shapeFrom(() => 0));
+  btn('zero').onclick = () => change(r => { r.shape = shapeFrom(() => 0); delete r.traits; });
   btn('center').onclick = () => change(r => Object.assign(r.view, { yaw: 0, pitch: 0, zoom: 100, lens: 85 }));
   btn('reset-look').onclick = () => change(r => {
     r.pigment = r.flush = 0; r.iris = 'hazel';
     if (r.hair) r.hair = 'natural';
+    delete r.groom;
     r.view = { ...original(r.id).view, age: r.view.age };
   });
   select('hair').onchange = () => change(r => upgrade(r).hair = select('hair').value as Recipe['hair']);
@@ -120,6 +121,16 @@ function start(mesh: Mesh, rig: Rig) {
     next.references.push(ref);
     replace(validate(next));
   });
+  function sheet(group: Lineup) {
+    exportDialog(mesh,group.members[0],'preview',group,() => compare(group));
+  }
+  function compare(saved?: Lineup, generate = false) {
+    compareMotion(mesh,rig,saved?.members[0] ?? current(),{
+      saved, generate, sheet,
+      edit(r) { replace(r); tab('motion'); notice('Editing ' + r.name + '. Save the recipe to keep this identity.'); },
+    });
+  }
+  btn('generate-cast').onclick = () => compare(undefined,true);
   btn('save').onclick = () => download(jsonBlob(current()), filename(current().name) + '.nobody.json');
   btn('open').onclick = () => input('file').click();
   input('file').onchange = async () => {
@@ -135,7 +146,7 @@ function start(mesh: Mesh, rig: Rig) {
       }
       const loaded = parseDocument(source);
       if (loaded.schema === LINEUP) {
-        exportDialog(mesh, loaded.members[0], 'preview', loaded);
+        sheet(loaded);
         return;
       }
       replace(loaded);
@@ -174,7 +185,7 @@ function start(mesh: Mesh, rig: Rig) {
       const lead = current();
       const turns = input('turns').checked, ages = input('own-ages').checked;
       const others = await Promise.all(files.map(async f => parseRecipe(await f.text())));
-      exportDialog(mesh, lead, 'preview', lineup([lead, ...others], turns, ages));
+      sheet(lineup([lead, ...others], turns, ages));
     } catch (e) {
       notice('Cannot compare. ' + (e instanceof SyntaxError ? 'Choose saved recipe files.' : errorText(e)), true);
     }
@@ -186,7 +197,7 @@ function start(mesh: Mesh, rig: Rig) {
   btn('help').onclick = helpDialog;
   btn('credits').onclick = () => appendCredits(modal('The original Nobody').content);
   btn('take').onclick = () => takeDialog(mesh, rig, current());
-  btn('compare-motion').onclick = () => compareMotion(mesh, rig, current());
+  btn('compare-motion').onclick = () => compare();
   btn('perform').onclick = () => {
     tab('motion');
     if (matchMedia('(max-width: 1000px)').matches) get('motion').scrollIntoView({ block: 'start' });

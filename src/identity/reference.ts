@@ -1,4 +1,5 @@
 import { BASIS, PROFILE_BASIS } from './basis.ts';
+import type { Traits } from './traits.ts';
 import { addField, shapeField, shapeFrom, type Shape } from './shape.ts';
 import { agirlik, icYas, karis, SAYI } from '../yas/yas.ts';
 
@@ -75,21 +76,21 @@ export function measureProfile(points: Point[]): ProfileRatios {
 
 const rest = Float32Array.from(BASIS[2].flat(), v => v / 1000);
 const profileRest = Float32Array.from(PROFILE_BASIS[2].flat(), v => v / 1000);
-export function landmarks(age: number, shape: Shape, profile = false) {
+export function landmarks(age: number, shape: Shape, profile = false, traits?: Traits) {
   const w = agirlik(icYas(age)), base = profile ? profileRest : rest, pos = new Float32Array(base.length);
   const rows = profile ? PROFILE_BASIS : BASIS;
   rows.forEach((row, j) => row.forEach((p, i) => p.forEach((v, k) => {
     pos[i * 3 + k] += w[j] * v / 1000;
   })));
-  addField(pos, shapeField(base, shape), karis(w, SAYI.boy));
+  addField(pos, shapeField(base, shape, traits), karis(w, SAYI.boy));
   return pos;
 }
-export function predict(age: number, shape: Shape): Ratios {
-  const pos = landmarks(age, shape);
+export function predict(age: number, shape: Shape, traits?: Traits): Ratios {
+  const pos = landmarks(age, shape, false, traits);
   return measure(MARKS.map((_, i) => [pos[i * 3] * 1000, -pos[i * 3 + 1] * 1000]));
 }
-export function predictProfile(age: number, shape: Shape): ProfileRatios {
-  const pos = landmarks(age, shape, true);
+export function predictProfile(age: number, shape: Shape, traits?: Traits): ProfileRatios {
+  const pos = landmarks(age, shape, true, traits);
   return measureProfile(PROFILE_MARKS.map((_, i) => [pos[i * 3 + 2] * 1000, -pos[i * 3 + 1] * 1000]));
 }
 
@@ -139,13 +140,13 @@ export function fit(refs: Reference[]) {
 
 /** Report the discrepancy of the actual face after trims and seed blending.
  * Each image supplies an average squared residual in its own baseline units. */
-export function appliedError(refs: Reference[], shape: Shape): number | null {
+export function appliedError(refs: Reference[], shape: Shape, traits?: Traits): number | null {
   let sum = 0, total = 0;
   for (const ref of refs) {
     if (!ref.weight) continue;
     const residual = ref.kind === 'profile'
-      ? difference(PROFILE_KEYS, predictProfile(ref.age, shape), ref.ratios)
-      : difference(FIT_KEYS, predict(ref.age, shape), ref.ratios);
+      ? difference(PROFILE_KEYS, predictProfile(ref.age, shape, traits), ref.ratios)
+      : difference(FIT_KEYS, predict(ref.age, shape, traits), ref.ratios);
     sum += ref.weight * residual;
     total += ref.weight;
   }

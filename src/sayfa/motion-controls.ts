@@ -9,7 +9,7 @@ import { appendCredits } from '../credits.ts';
 // age slider, tools, sound and interaction in the original worker.
 export function motionControls(root: HTMLElement, person: Identity,
   command: (name: string, ...args: unknown[]) => Promise<unknown>, report: (e: unknown) => void,
-  render: (take?: Take) => Promise<void>) {
+  render: (take?: Take, match?: boolean) => Promise<void>, canMatch: boolean) {
   const style = document.createElement('style');
   style.textContent = `
     body:has(#live-tools:not([hidden])) #sahne { width: calc(100% - 340px); }
@@ -112,11 +112,17 @@ export function motionControls(root: HTMLElement, person: Identity,
     });
   };
   clear.onclick = () => { take = undefined; describe(); };
-  record.onclick = () => void run(() => render(take));
+  const camera = document.createElement('select');
+  camera.id = 'detail-camera';
+  camera.setAttribute('aria-label','Camera and lighting for the clip');
+  if (canMatch) camera.add(new Option('Studio camera & light','match'));
+  camera.add(new Option('Live viewer camera & light','live'));
+  record.onclick = () => void run(() => render(take, camera.value === 'match'));
   describe();
   const film = document.createElement('strong');
   film.textContent = 'Detailed clip · 24 fps';
   panel.append(document.createElement('hr'), film, file, label);
+  if (canMatch) row(camera);
   row(load, clear, record);
   const note = document.createElement('p');
   note.textContent = 'Close this panel to change age or use tools. The detailed ZIP keeps your live dials. Clips are silent.';
@@ -146,7 +152,7 @@ export function motionControls(root: HTMLElement, person: Identity,
       person.motion = { ...settings };
     });
   }
-  styleMenu.onchange = () => void change({ ...NATURAL, ...STYLES[styleMenu.value], seed: original.seed });
+  styleMenu.onchange = () => void change({ ...NATURAL, ...STYLES[styleMenu.value], seed: original.seed, ...(original.offset ? {offset:original.offset} : {}) });
   reset.onclick = () => void change(original);
   perform.onclick = () => void run(async () => { await command('motionCue',action.value); held = false; });
   play.onclick = () => void run(async () => { held = await command('motionHold', !held) as boolean; });

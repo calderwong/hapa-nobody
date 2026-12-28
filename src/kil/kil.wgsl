@@ -149,12 +149,26 @@ fn sakal90(a: Tel, i: u32, b: u32, x0: f32) -> Tel { let x = x0 * (2.0 - x0); /*
 /** ERGEN: tel kendi çıkış yaşında (yas.ts `cikis`) uzar; önce ince, kahverengi, yatık ve yumuşak, 24'e dek kalınlaşıp koyulaşır, kısalır. Köşede daha koyu. 24'te satırın kendisi. */
 const ERGEN = vec4f(0.52, 1.5, 0.75, 0.15); /* kalınlık, bıyığın boyu, boya (koyu, ılık) */
 fn ergen(a: Tel, yas: f32) -> Tel { var r = a; let c = unpack4x8unorm(r.ilk); let g = smoothstep(0.0, 1.5, yas - 8.0 - 16.0 * c.x); let ol = smoothstep(13.5, 23.5, yas); let u = rast(r.tur >> 16u); yPay *= g; let br = unpack2x16float(r.boy); let kb = (0.3 + 0.7 * g) * mix(mix(1.1, ERGEN.y, c.y), 1.0, ol); r.boy = pack2x16float(vec2f(br.x * kb, br.y * sqrt(g) * mix(ERGEN.x + 0.1 * c.z, 1.0, ol))); r.egri = pack2x16float(unpack2x16float(r.egri) / kb); let ac = unpack2x16float(r.aci); r.aci = pack2x16float(vec2f(ac.x * mix(0.7, 1.0, ol), ac.y)); let p = unpack2x16float(r.pigment); r.pigment = pack2x16float(mix(vec2f(select(ERGEN.z + 0.4 * u + 0.5 * c.z, 0.4 + 0.3 * u, p.x < 0.16), ERGEN.w), p, ol)); if (r.kume == 7u && u > ol) { r.kume = 2u; } return r; } /* soluk ve ucu parlak tel ergende ak kırıntı gibi duruyordu */
-// Keep the existing age and distance selection intact, including grey hairs.
-// Only recolour the scalp and brows. No changes to eyelashes or facial hair.
+// Groom the existing age-selected strands. Never touch the lashes, change
+// strand counts, or lengthen the source segment list. A clean shave keeps
+// the original skin and follicle maps. Tone still affects scalp and brows.
 fn telAl(i: u32) -> Tel {
   var strand = baseStrand(i);
-  if (HAPA_HAIR.x < 0.0) { return strand; }
   let kind = strand.tur & 255u;
+  if (kind < 3u && any(HAPA_GROOM != vec3f(1.0))) {
+    let trim = HAPA_GROOM[kind];
+    if (trim != 1.0) {
+      let br = unpack2x16float(strand.boy);
+      if (kind == 2u) {
+        strand.boy = pack2x16float(vec2f(br.x, br.y * trim));
+      } else {
+        strand.boy = pack2x16float(vec2f(br.x * max(trim, 0.04), br.y * smoothstep(0.0, 0.15, trim)));
+        strand.egri = pack2x16float(unpack2x16float(strand.egri) * min(1.0, trim));
+        if (trim == 0.0) { yPay = 0.0; }
+      }
+    }
+  }
+  if (HAPA_HAIR.x < 0.0) { return strand; }
   if (kind == 0u || kind == 2u) {
     let p = unpack2x16float(strand.pigment);
     let amount = smoothstep(0.035, 0.18, p.x) * select(0.70, 0.97, kind == 0u);

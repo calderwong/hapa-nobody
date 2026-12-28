@@ -121,7 +121,7 @@ export function captureControl(command: Command, person: Identity, config?: Deta
     dialog.close();
     lock(false);
   };
-  async function film(loaded?: Take) {
+  async function film(loaded?: Take, match?: boolean) {
     if (dialog.open) return;
     begin(true, (loaded?.seconds ?? 4) * FPS);
     try {
@@ -132,7 +132,7 @@ export function captureControl(command: Command, person: Identity, config?: Deta
         motion: { ...(person.motion ?? NATURAL), seed: motionSeed(person.motion, person.seed) },
       };
       if (cancelled) return;
-      const clip = await command('motionFilm', JSON.stringify(take));
+      const clip = await command('motionFilm', JSON.stringify(take), match && config ? JSON.stringify(config) : undefined);
       if (cancelled) return;
       if (!clip) { cancelled = true; return; }
       if (!(clip instanceof Blob) || clip.type !== 'video/webm') throw Error('No detailed clip.');
@@ -180,7 +180,7 @@ export function captureControl(command: Command, person: Identity, config?: Deta
       finally { end(); }
     };
   }
-  const motion = motionControls(root, person, command, report, film);
+  const motion = motionControls(root, person, command, report, film, !!config);
   root.append(status);
   document.body.append(root);
   return {

@@ -66,7 +66,8 @@ export function playback(mesh: Mesh, rig: Rig, canvas: HTMLCanvasElement) {
       live = new LiveSurface(mesh, rig, base);
       endTouch();
     }
-    if (!player || motionSeed(person.motion, person.seed) !== motionSeed(who.motion, who.seed)) {
+    if (!player || motionSeed(person.motion, person.seed) !== motionSeed(who.motion, who.seed) ||
+        (person.motion?.offset ?? 0) !== (who.motion?.offset ?? 0)) {
       player = new Player(person, r.view.age);
       then = 0;
     } else {

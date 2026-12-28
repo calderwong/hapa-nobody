@@ -12,6 +12,22 @@ dialog.take-dialog { width: min(770px,96vw); }
   .take-grid canvas { width: min(100%, 32vh); margin-inline: auto; }
   .take-grid .field { margin-bottom: 6px; }
 }
+dialog.pose-dialog { width:min(1060px,96vw); }
+.pose-dialog canvas { display:block; max-width:100%; max-height:53dvh; margin:14px auto; width:auto; height:auto; }
+.pose-dialog canvas[hidden] { display:none; }
+.pose-dialog #pose-frames { width: min(19em,100%); font: 13px var(--mono); }
+.pose-dialog label { font-size:13px; }
+.pose-dialog progress { margin-block:14px; width:100%; }
+#generate-cast { margin-top:14px; border-color:#916b30; color:var(--gold); }
+.live-options.cast-picker { margin-top:12px; padding:10px 12px; border-radius:8px; background:#0e1521; gap:12px; }
+.live-options.cast-picker[hidden] { display:none; }
+.live-options.cast-picker label { display:flex; gap:6px; align-items:center; font-size:12px; cursor:pointer; }
+.cast-picker input[type=number] { width:6.2em; font:12px var(--mono); }
+.cast-picker input[type=checkbox], .cast-picker input[type=range] { accent-color:var(--gold); }
+.cast-picker input[type=range] { width:95px; appearance:auto; cursor:pointer; }
+.cast-picker output { min-width:3.1em; font:12px var(--mono); color:var(--gold); }
+.live-grid figure { text-align:center; }
+.live-grid .text { margin-top:6px; font-size:12px; color:var(--gold); }
 dialog.compare-motion { width: fit-content; max-width: 96vw; }
 .live-grid { display: grid; grid-template-columns: repeat(var(--members), minmax(0, 1fr)); gap: 10px; margin-block: 18px; }
 .live-grid figure { margin: 0; min-width: 0; width: min(calc(86vw / var(--members)), 43vh, 490px); }

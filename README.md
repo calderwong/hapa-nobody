@@ -10,9 +10,11 @@
 > Facial Action Coding System. [Read the complete credits offline](NOTICE.md#credits).
 
 **Start with [Reference Studio](docs/reference-studio.md).** Create a face with a seed,
-ten shape controls and optional front or side references. Watch it breathe, look around
+17 shape controls, optional front or side references and adjustable grooming. Watch it breathe, look around
 and react. **Motion → Side by side** puts several faces under the same performance.
-**Record a take** saves reusable timing and silent animation. Studio runs on the CPU.
+**Generate a cast** makes three editable alternatives. **Record a take** saves
+reusable timing and silent animation. Use **Pose sheet** for matching expression
+references across the cast. Studio runs on the CPU.
 Open the detailed WebGPU simulation only when you need it. There, **Motion → Load take**
 applies the same performance to the physical face for a detailed WebM export.
 

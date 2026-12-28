@@ -1,7 +1,8 @@
 import type { Hair } from './recipe.ts';
+import { readGroom, UNCUT, type Groom } from './traits.ts';
 
-// The cheap mesh has coverage masks, not strands. Its palette gives an
-// approximation of the per-strand absorption used by the full renderer.
+// The quick preview uses a strand palette approximating the absorption
+// coefficients in the full renderer.
 export const shades = {
   ebony:    { preview: [24, 21, 20],   absorption: [2.25, -.45] },
   chestnut: { preview: [52, 32, 22],   absorption: [.56, .38] },
@@ -9,6 +10,14 @@ export const shades = {
   blond:    { preview: [139, 102, 63], absorption: [.10, .16] },
   silver:   { preview: [152, 149, 144], absorption: [.025, -.115] },
 } as const;
+
+// Use validated scalar constants in the shared hair shader. Keeping this
+// separate also preserves the palette function as a one-argument callback.
+export function groomConstant(value?: Groom) {
+  const g = value === undefined ? UNCUT : readGroom(value);
+  const controls = [g.scalp, g.stubble, g.brows].map(n => (n / 100).toFixed(3));
+  return 'const HAPA_GROOM = vec3f(' + controls.join(', ') + ');';
+}
 
 // Only numbers from the closed palette are used in the shader source.
 export function hairConstant(tone?: Hair) {

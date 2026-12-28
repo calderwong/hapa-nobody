@@ -23,8 +23,11 @@ export function motionPanel(change: (f: (recipe: Recipe) => void, group?: string
     return slider(get('motion-dials'), 'motion-' + key, label + ' %', min, max,
       (value, drag) => alter({ [key]: value }, drag ? key : undefined), 100);
   });
+  const offset = slider(get('motion-dials'),'idle-offset','Idle start · s',0,20,
+    (value,drag) => { if (drag) offset.sync(value); else alter({offset:value}); });
   style.onchange = () => change(r => {
-    upgrade(r).motion = { ...NATURAL, ...STYLES[style.value], seed: r.motion?.seed ?? -1 };
+    upgrade(r).motion = { ...NATURAL, ...STYLES[style.value], seed: r.motion?.seed ?? -1,
+      ...(r.motion?.offset ? {offset:r.motion.offset} : {}) };
   });
   const seed = input('motion-seed'), linked = input('linked');
   seed.onchange = () => alter({ seed: seed.valueAsNumber });
@@ -34,6 +37,7 @@ export function motionPanel(change: (f: (recipe: Recipe) => void, group?: string
     crypto.getRandomValues(new Uint32Array(1))[0] % 999999) % 1_000_000 });
   return (r: Recipe) => {
     const m = r.motion ?? NATURAL;
+    offset.sync(m.offset ?? 0);
     inputs.forEach((entry, i) => entry.sync(m[dialKeys[i]]));
     style.value = Object.keys(STYLES).find(name =>
       dialKeys.every(k => m[k] === (STYLES[name][k] ?? NATURAL[k]))) ?? '';

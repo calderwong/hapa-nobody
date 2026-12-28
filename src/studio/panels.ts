@@ -1,4 +1,5 @@
-import { MAX_REFERENCES, VIEW_LIMITS, resolve, type Recipe, type NumericView } from '../identity/recipe.ts';
+import { upgrade, MAX_REFERENCES, VIEW_LIMITS, resolve, type Recipe, type NumericView } from '../identity/recipe.ts';
+import { traitsFrom, traitKeys, TRAITS, GROOM, trimKeys, UNCUT } from '../identity/traits.ts';
 import { SHAPES, AXES } from '../identity/shape.ts';
 import { appliedError, fit } from '../identity/reference.ts';
 import { plan } from '../identity/shots.ts';
@@ -21,6 +22,18 @@ export function dials(change: Change) {
   const mix = dial('mix', 'influence', 'Reference influence %', 0, 100, r => r.influence, (r, n) => r.influence = n, 100);
   for (const key of AXES)
     dial('features', key, SHAPES[key], -100, 100, r => r.shape[key], (r, n) => r.shape[key] = n);
+  for (const key of traitKeys)
+    dial('traits', key, TRAITS[key], -100, 100, r => r.traits?.[key] ?? 0, (r,n) => {
+      const fields = upgrade(r).traits ??= traitsFrom(() => 0);
+      fields[key] = n;
+    });
+  for (const key of trimKeys) {
+    const [label,min,max] = GROOM[key];
+    dial('groom', key, label + ' %', min, max, r => r.groom?.[key] ?? 100, (r,n) => {
+      const fields = upgrade(r).groom ??= { ...UNCUT };
+      fields[key] = n;
+    }, 100);
+  }
   dial('skin', 'pigment', 'Pigment', -100, 100, r => r.pigment, (r, n) => r.pigment = n);
   dial('skin', 'flush', 'Flush', -100, 100, r => r.flush, (r, n) => r.flush = n);
   const view = (parent: string, key: keyof NumericView, label: string, reset = 0) =>
@@ -67,7 +80,7 @@ export function dials(change: Change) {
     }
     for (let i = 0; i < count; i++) refControls[i].sync(r.references[i].weight);
     const detail = get('ref-info'), { limited, keys } = fit(r.references);
-    const person = resolve(r), error = appliedError(r.references, person.shape);
+    const person = resolve(r), error = appliedError(r.references, person.shape, person.traits);
     useFit.hidden = error === null;
     useFit.disabled = r.influence === 100 && keys.every(k => !r.shape[k]);
     for (const key of AXES) {

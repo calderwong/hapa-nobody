@@ -17,9 +17,9 @@ export function tint(pigment: number, flush: number): [number, number] {
 /** The upstream name selects measured age/skin tables. Never use a display
  * name there. The mechanics always run at 58, even while viewing other ages. */
 export function personFrom(face?: Identity): Kisi {
-  if (!face || (!face.motion && face.seed === ADAM.tohum && !hasShape(face.shape) && !face.pigment && !face.flush && (!face.hair || face.hair === 'natural') && face.iris === 'hazel')) return ADAM;
+  if (!face || (!face.motion && !face.groom && face.seed === ADAM.tohum && !hasShape(face.shape, face.traits) && !face.pigment && !face.flush && (!face.hair || face.hair === 'natural') && face.iris === 'hazel')) return ADAM;
   return {
-    ...ADAM, tohum: face.seed, shape: face.shape, hair: face.hair, motion: face.motion,
+    ...ADAM, tohum: face.seed, shape: face.shape, traits: face.traits, groom: face.groom, hair: face.hair, motion: face.motion,
     goz: { iris: EYES[face.iris] }, tint: tint(face.pigment, face.flush),
   };
 }

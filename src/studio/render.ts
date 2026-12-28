@@ -1,5 +1,6 @@
 import type { View } from '../identity/recipe.ts';
 import { type Surface, bound, eyeSize } from './surface.ts';
+import { hairPass } from './fibers.ts';
 import { shadowMap, visibility } from './shadow.ts';
 
 const rad = Math.PI / 180;
@@ -161,5 +162,10 @@ export function render(model: Surface, view: View, width: number, draft = false)
       }
     }
   }
-  return { width, height, data };
+  const image = { width, height, data };
+  // Leave existing recorded neutral exports byte-stable until grooming is
+  // enabled. All animated portraits have the inexpensive moving strand pass.
+  if (texture && (model.groomed || model.pos.length > 3*(model.skinCount + 2*eyeSize)))
+    hairPass(image, p, normals, depths, model.getFibers(), view, model.scale, model.collar, draft);
+  return image;
 }

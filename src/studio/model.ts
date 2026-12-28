@@ -39,7 +39,7 @@ export function pose(mesh: Mesh, person: Identity, age: number) {
     const w = weights[SIRA[i]];
     if (w) addField(pos, mesh.delta[i], w);
   }
-  addField(pos, shapeField(mesh.rest, person.shape), scale);
+  addField(pos, shapeField(mesh.rest, person.shape, person.traits), scale);
   const eyes = [0, 1].map(i => new Float32Array(3).map((_, axis) =>
     weights.reduce((v, w, j) => v + w * BASIS[j][i][axis], 0) * .001));
   return { pos, eyes, scale };

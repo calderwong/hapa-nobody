@@ -5,6 +5,12 @@ import { join } from 'node:path';
 import { MAX_BYTES, newId, upgrade, parseRecipe, parseSetup, applySetup, shotSetup, validate, resolve } from '../src/identity/recipe.ts';
 import { LINEUP, LINEUP_FILE, MAX_DOCUMENT, lineup, lineupSetup, parseDocument, planLineup } from '../src/identity/lineup.ts';
 import { plan, preset, PRESETS } from '../src/identity/shots.ts';
+import { poseManifest, poseRenderer } from '../src/studio/pose-print.ts';
+import { parseTake } from '../src/motion/take.ts';
+import { posePlan, POSE_SCHEMA, TAKE_FILE } from '../src/motion/poses.ts';
+import { castFrom, castDefaults } from '../src/identity/cast.ts';
+import { traitKeys, traitsFrom, trimKeys, UNCUT } from '../src/identity/traits.ts';
+import { NATURAL, dialKeys, STYLES } from '../src/identity/motion.ts';
 import { AXES } from '../src/identity/shape.ts';
 import { filename, manifest, sequenceName } from '../src/studio/pack.ts';
 import { portrait, emptySheet, place } from '../src/studio/print.ts';
@@ -28,6 +34,11 @@ Choose one action (except for --resume)
 
 Optional overrides
   --setup FILE             Apply saved shot settings before individual overrides
+  --take FILE              Render expressions from a Studio take on one person or a lineup
+  --frames LIST            Frame numbers for --take. Default finds four distinct moments.
+  --cast-seed 0..999999    Generate three editable people alongside the source
+  --spread 0..100          Variation across the cast (default 80)
+  --keep LIST              Keep appearance,grooming,behavior from the source
   --compare FILE           Add a saved identity, up to four times, to a comparison
   --turns                  Compare the full turn sequence instead of one pose
   --own-ages               Use each person's saved age instead of the first age
@@ -38,6 +49,10 @@ Optional overrides
                            width,jaw,chin,chinDepth,cheeks,nose,bridge,mouth,brow,forehead
   --iris hazel|brown|blue|green    --pigment -100..100    --flush -100..100
   --hair natural|ebony|chestnut|copper|blond|silver
+  --traits KEY=VALUE,...   temple,arch,tip,malar,angle,chinWidth,ears (-100 to +100)
+  --groom KEY=VALUE,...    scalp (8..140),stubble (0..160),brows (35..135)
+  --style NAME             Natural, Listening, Curious, Restless or Reserved
+  --motion KEY=VALUE,...   seed,offset,activity,expression,movement,blinks,breath,attention,warmth
   --samples 4|12|32        --quality reduced|full    Saved for the WebGPU viewer
   --age 8..90              --yaw -180..180             --pitch -40..40
   --zoom 75..150           --lens 35..180 (0 = orthographic)
@@ -54,7 +69,7 @@ Use --yaw=-30 or --angles=-45,0,45 for negative values. No network or browser is
 
 function readRecipe(path, parse = parseRecipe) {
   const s = lstatSync(path);
-  const limit = parse === parseDocument ? MAX_DOCUMENT : MAX_BYTES;
+  const limit = parse === parseDocument ? MAX_DOCUMENT : parse === parseTake ? 4096 : MAX_BYTES;
   if (!s.isFile() || s.size > limit) throw Error('Choose a regular file up to ' + limit / 1024 + ' KiB.');
   return parse(readFileSync(path, 'utf8'));
 }
@@ -63,8 +78,19 @@ function integer(value) {
   return Number(value);
 }
 
+function resumeMotion(dir) {
+  const takeFile = join(dir, TAKE_FILE), metadata = join(dir,'manifest.json');
+  if (!lstatSync(takeFile,{throwIfNoEntry:false})) return {};
+  const s = lstatSync(metadata);
+  if (!s.isFile() || s.size > MAX_DOCUMENT) throw Error('Invalid pose sheet metadata.');
+  const saved = JSON.parse(readFileSync(metadata,'utf8'));
+  if (saved.schema !== POSE_SCHEMA || !Array.isArray(saved.moments) || !saved.moments.every(Number.isInteger))
+    throw Error('Invalid saved frame list.');
+  return { take: readRecipe(takeFile,parseTake), frames:saved.moments.join(',') };
+}
+
 export function options(args) {
-  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush','hair','samples','quality',
+  const names = ['input','preset','resume','setup','out','name','seed','variation','influence','shape','iris','pigment','flush','hair','traits','groom','motion','style','take','frames','cast-seed','spread','keep','samples','quality',
     'age','yaw','pitch','zoom','lens','light','elevation','fill','finish','background','layout','angles','ages','count','size','labels'];
   const { values: v } = parseArgs({ args, options: { ...Object.fromEntries(names.map(k => [k, { type: 'string' }])),
     compare: { type: 'string', multiple: true }, turns: { type: 'boolean' }, 'own-ages': { type: 'boolean' },
@@ -78,18 +104,25 @@ export function options(args) {
       const group = readRecipe(file, parseDocument);
       if (group.schema !== LINEUP || lstatSync(join(v.resume,'identity.nobody.json'), { throwIfNoEntry: false }))
         throw Error('Ambiguous comparison directory.');
-      return { r: group.members[0], group, dir: v.resume, resume: true };
+      return { r: group.members[0], group, dir: v.resume, resume: true, ...resumeMotion(v.resume) };
     }
-    return { r: readRecipe(join(v.resume, 'identity.nobody.json')), dir: v.resume, resume: true };
+    return { r: readRecipe(join(v.resume, 'identity.nobody.json')), dir: v.resume, resume: true, ...resumeMotion(v.resume) };
   }
   if (Boolean(v.input) === Boolean(v.preset)) throw Error('Choose one --input or --preset.');
   if (Boolean(v.check) === Boolean(v.out)) throw Error('Choose --out DIR or --check.');
   if (v.preset && !PRESETS.includes(v.preset)) throw Error('Unknown preset. Choose ' + PRESETS.join(', ') + '.');
   const source = v.input ? readRecipe(v.input, parseDocument) : preset(v.preset);
   const existing = source.schema === LINEUP ? source : null;
-  if ((v.turns || v['own-ages']) && !v.compare && !existing) throw Error('Choose --compare or a saved lineup first.');
+  const take = v.take === undefined ? undefined : readRecipe(v.take,parseTake);
+  if (!take && v.frames !== undefined) throw Error('Choose a --take before selecting --frames.');
+  if (take && ['age','ages','layout','angles','turns','own-ages','count','motion','style'].some(k=>v[k]!==undefined))
+    throw Error('A take supplies the age and performance. Use --frames to choose poses.');
+  const cast = v['cast-seed'] !== undefined;
+  if (cast && (v.compare || existing)) throw Error('Choose one input person for a generated cast.');
+  if (!cast && (v.spread !== undefined || v.keep !== undefined)) throw Error('Use --spread and --keep with --cast-seed.');
+  if ((v.turns || v['own-ages']) && !v.compare && !existing && !cast) throw Error('Choose a comparison, a cast or a saved lineup first.');
   if (v.compare && (v.compare.length > 4 || existing)) throw Error('Compare one identity with up to four other individual recipes.');
-  if ((v.compare || existing) && ['ages','layout','count'].some(k => v[k] !== undefined))
+  if ((v.compare || existing || cast) && ['ages','layout','count'].some(k => v[k] !== undefined))
     throw Error('Choose --turns and --angles for a lineup. Other sheet layouts apply to single identities.');
   let r = existing ? existing.members[0] : source;
   if (v.setup !== undefined) r = applySetup(r, readRecipe(v.setup, parseSetup));
@@ -102,13 +135,23 @@ export function options(args) {
     if (!['reduced', 'full'].includes(v.quality)) throw Error('Use --quality reduced or full.');
     upgrade(r).detail.full = v.quality === 'full';
   }
-  if (v.shape !== undefined) {
+  if (v.style !== undefined) {
+    if (!Object.hasOwn(STYLES, v.style)) throw Error('Unknown motion style.');
+    upgrade(r).motion = { ...NATURAL, ...STYLES[v.style], seed: r.motion?.seed ?? -1,
+      ...(r.motion?.offset ? {offset:r.motion.offset} : {}) };
+  }
+  for (const [section, keys, defaults] of [
+    ['shape', AXES], ['traits', traitKeys, traitsFrom(() => 0)],
+    ['groom', trimKeys, UNCUT], ['motion', ['seed', 'offset', ...dialKeys], NATURAL],
+  ]) {
+    if (v[section] === undefined) continue;
+    if (section !== 'shape') upgrade(r)[section] ??= { ...defaults };
     const seen = new Set();
-    for (const item of v.shape.split(',')) {
+    for (const item of v[section].split(',')) {
       const [key, value, ...extra] = item.split('=');
-      if (!AXES.includes(key) || seen.has(key) || value === undefined || extra.length) throw Error('Invalid trim ' + item);
+      if (!keys.includes(key) || seen.has(key) || value === undefined || extra.length) throw Error('Invalid trim ' + item);
       seen.add(key);
-      r.shape[key] = integer(value);
+      r[section][key] = integer(value);
     }
   }
   for (const k of ['age','yaw','pitch','zoom','lens','light','elevation','fill']) if (v[k] !== undefined) r.view[k] = integer(v[k]);
@@ -121,13 +164,27 @@ export function options(args) {
     r.sheet.labels = v.labels === 'yes';
   }
   r = validate(r);
-  const others = existing ? existing.members.slice(1) : v.compare?.map(file => readRecipe(file));
+  let others = existing ? existing.members.slice(1) : v.compare?.map(file => readRecipe(file));
+  if (cast) {
+    const settings = { ...castDefaults(r), seed: integer(v['cast-seed']) };
+    if (v.spread !== undefined) settings.spread = integer(v.spread);
+    for (const key of v.keep?.split(',') ?? []) {
+      if (!['appearance','grooming','behavior'].includes(key)) throw Error('Unknown cast lock ' + key);
+      settings[key] = false;
+    }
+    others = castFrom(r, settings);
+  }
   const group = others ? lineup([r, ...others], v.turns ?? existing?.turns, v['own-ages'] ?? existing?.ownAges) : undefined;
-  return { r, group, dir: v.out, check: v.check, resume: false };
+  return { r, group, dir: v.out, check: v.check, resume: false, ...(take ? {take,frames:v.frames} : {}) };
 }
 
-export async function exportFiles({ r, group, dir, resume }, log = console.log) {
-  const out = group ? planLineup(group) : plan(r), sheet = emptySheet(out);
+export function referencePlan({r,group,take,frames}) {
+  const out = take ? posePlan(r,take,group,frames) : group ? planLineup(group) : plan(r);
+  return {out, metadata:take ? poseManifest(r,out,group) : manifest(r,out,group)};
+}
+
+export async function exportFiles({ r, group, dir, resume, take, frames }, log = console.log) {
+  const { out, metadata } = referencePlan({r,group,take,frames}), sheet = emptySheet(out);
   const json = data => JSON.stringify(data, null, 2) + '\n';
   if (!resume) {
     const parent = join(dir,'..');
@@ -147,25 +204,27 @@ export async function exportFiles({ r, group, dir, resume }, log = console.log) 
     log('Wrote ' + name);
   };
   if (!resume) write(group ? LINEUP_FILE : 'identity.nobody.json', json(group ?? r));
-  write('manifest.json', json(manifest(r, out, group)));
-  write('setup.nobody-shots.json', json(group ? lineupSetup(group) : shotSetup(r)));
+  write('manifest.json', json(metadata));
+  if (take) write(TAKE_FILE,json(take));
+  write('setup.nobody-shots.json', json(group && !take ? lineupSetup(group) : shotSetup(r)));
   const { buildMesh } = await import('./model.mjs');
   const mesh = buildMesh();
+  const pose = take ? poseRenderer(mesh,await (await import('../src/studio/rig.ts')).decodeRig(mesh),r,out) : null;
   const current = { title: r.name, person: resolve(r), view: r.view };
   let portraitWritten = false;
   for (let i = 0; i < out.shots.length; i++) {
-    const shot = out.shots[i], tile = portrait(mesh, shot, out.scale);
+    const shot = out.shots[i], tile = pose ? pose(i) : portrait(mesh, shot, out.scale);
     const pngBytes = png(tile);
     write(sequenceName(i), pngBytes);
     place(sheet, out, i, tile);
-    if (!group && r.sheet.size === out.scale && shot.person.seed === r.seed && JSON.stringify(shot.view) === JSON.stringify(r.view)) {
+    if (!take && !group && r.sheet.size === out.scale && shot.person.seed === r.seed && JSON.stringify(shot.view) === JSON.stringify(r.view)) {
       write('portrait.png', pngBytes);
       portraitWritten = true;
     }
   }
-  if (!group && !portraitWritten) write('portrait.png', png(portrait(mesh, current, r.sheet.size)));
+  if (!take && !group && !portraitWritten) write('portrait.png', png(portrait(mesh, current, r.sheet.size)));
   write('sheet.png', png(sheet));
-  if (!group) write('surface.obj', toOBJ(mesh, current.person, r.view.age));
+  if (!take && !group) write('surface.obj', toOBJ(mesh, current.person, r.view.age));
   log((group ? 'nobody-lineup' : filename(r.name)) + ' · ' + out.shots.length + ' views · ' + out.width + ' × ' + out.height + ' · ' + dir);
 }
 
@@ -173,7 +232,7 @@ if (import.meta.main) {
   try {
     const parsed = options(process.argv.slice(2));
     if (!parsed) console.log(usage);
-    else if (parsed.check) console.log(JSON.stringify(manifest(parsed.r, parsed.group ? planLineup(parsed.group) : plan(parsed.r), parsed.group), null, 2));
+    else if (parsed.check) console.log(JSON.stringify(referencePlan(parsed).metadata, null, 2));
     else await exportFiles(parsed);
   } catch (e) {
     console.error('Reference export failed. ' + e.message);

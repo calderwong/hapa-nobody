@@ -74,7 +74,7 @@ const PARCA = 6u;
 /** `cizici`deki `Ek` ile yapısal olarak aynı. */
 export interface KilEk { sirasi: 'ust'; kil: Kil; takildi(z: { k: Record<string, Bag> }): void; /** Kirpiği gölge atlasına yazan ikinci ek: `gecis` listesinde gözden ÖNCE durur. Göz takılı değilken eklenmez ('opak' ek varsa çizici kendi yedek gözünü çizmez). */ golge: { sirasi: 'opak'; ciz(e: GPUCommandEncoder, h: unknown, sahne: GPUBuffer, kaynak: Record<string, Bag>): void }; ciz(e: GPUCommandEncoder, h: { boy: [number, number] }, sahne: GPUBuffer, kaynak: Record<string, Bag>): void }
 const YAPI = (temel: string): string => { const y = [...temel.matchAll(/struct (Isik|Gorunum|Sahne) \{[^}]*\}/g)].map((m) => m[0]).join('\n').replace(/\b(Isik|Gorunum|Sahne)\b/g, 'c$1'); if (!/cSahne \{/.test(y)) throw new Error('kilEki: temel.wgsl içinde Sahne yok'); return y; };
-/** Kılın hatları teller beklenmeden derlenmeye başlar (`kilEki` aynılarını hazır bulur). */ export const kilOnden = (g: Gpu, temel: string, hair?: Kisi['hair']): Promise<unknown> => Kil.hatlar(g, { hair, yakin: YAKIN, gor: { wgsl: GOR(YAPI(temel)) } });
+/** Kılın hatları teller beklenmeden derlenmeye başlar (`kilEki` aynılarını hazır bulur). */ export const kilOnden = (g: Gpu, temel: string, hair?: Kisi['hair'], groom?: Kisi['groom']): Promise<unknown> => Kil.hatlar(g, { hair, groom, yakin: YAKIN, gor: { wgsl: GOR(YAPI(temel)) } });
 export async function kilEki(g: Gpu, kafa: Kafa, kisi: Kisi, temel: string): Promise<KilEk> {
   const yapi = YAPI(temel);
   let sahne: GPUBuffer | null = null, kay: Record<string, Bag> = {}; const kil = await Kil.kur(g, kafa, kisi, { yakin: YAKIN, gor: { wgsl: GOR(yapi), kaynak: () => ({ 0: sahne!, 1: kay.atlas, 2: kay.ornK }) } });

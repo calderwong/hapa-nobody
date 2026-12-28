@@ -1,4 +1,5 @@
 import { type Mesh, pose, normals } from './model.ts';
+import { follicles, type Fibers } from './fibers.ts';
 import { shades } from '../identity/hair.ts';
 import type { Identity } from '../identity/recipe.ts';
 
@@ -18,6 +19,8 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
   pos.set(skin); n.set(normals(skin, mesh.faces)); faces.set(mesh.faces);
   const geometric = n.slice();
   softenNormals(n, mesh.faces);
+  let fibers: Fibers | undefined;
+  const getFibers = () => fibers ??= follicles(mesh, person, age);
   const shade = person.hair && person.hair !== 'natural' ? shades[person.hair].preview : null;
   const pigment = person.pigment / 100, flush = person.flush / 100;
   const red = 198 + 35 * Math.max(0, -pigment) - 101 * Math.max(0, pigment);
@@ -26,9 +29,14 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
   const fading = bound((age - 45) / 42);
   for (let i = 0, j = 0, v = 0; i < skin.length; i += 3, j += 4, v++) {
     const lips = mesh.mask[j] / 255;
-    const brow = mesh.mask[j + 1] / 255;
+    const brow = bound(mesh.mask[j + 1] / 255 * (person.groom?.brows ?? 100) / 100);
     const cavity = mesh.mask[j + 2] / 255;
-    const hair = mesh.mask[j + 3] / 255;
+    let hair = mesh.mask[j + 3] / 255;
+    if (person.groom) {
+      const scalp = mesh.rest[i+1] > -.018 || mesh.rest[i+2] < -.027;
+      hair = bound(hair * (scalp ? .33 + .67 * bound(person.groom.scalp / 100) :
+        bound((age - 14) / 10) * Math.sqrt(person.groom.stubble / 100)));
+    }
     const x = Math.abs(pos[i]) / scale, y = pos[i + 1] / scale, z = pos[i + 2] / scale;
     const shadow = (1 - brow ** 1.65 * (.76 - .36 * fading)) * (1 - cavity * .88);
     const stubble = hair * (.12 + .2 * bound((age - 14) / 12)) * (1 - .5 * fading);
@@ -74,7 +82,8 @@ export function surface(mesh: Mesh, person: Identity, age: number) {
       }
     }
   }
-  return { pos, n, geometric, faces, ao, color, collar, eyes, scale, skinCount: skin.length / 3, age, seed: person.seed };
+  return { pos, n, geometric, faces, ao, color, collar, eyes, scale, skinCount: skin.length / 3, age, seed: person.seed,
+    getFibers, groomed: !!person.groom };
 }
 export type Surface = ReturnType<typeof surface>;
 

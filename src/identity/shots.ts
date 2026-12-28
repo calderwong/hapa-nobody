@@ -5,9 +5,10 @@ export interface Shot {
   view: View;
   person: Identity;
   member?: number;
+  frame?: number;
 }
 export interface Plan {
-  layout: Recipe['sheet']['layout'] | 'lineup';
+  layout: Recipe['sheet']['layout'] | 'lineup' | 'poses';
   columns: number;
   rows: number;
   shots: Shot[];

@@ -8,6 +8,7 @@ import { surface } from './surface.ts';
 import { button, el, errorText, modal, show, download, jsonBlob } from './ui.ts';
 import { actionMenu } from './motion-panel.ts';
 import { animatedPng, videoWriter, type Writer } from './film.ts';
+import { goToPoses } from './pose-dialog.ts';
 import { filename } from './pack.ts';
 
 export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
@@ -61,7 +62,9 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
   const encode = button('Export clip', exportClip, 'primary');
   encode.id = 'encode';
   const buttons = el('div',undefined,'live-options');
-  buttons.append(save, choose, file, reset);
+  const poses = button('Pose sheet',() => goToPoses(content,mesh,rig,r,take));
+  poses.id = 'take-poses';
+  buttons.append(save, choose, file, poses, reset);
   const lead = el('div');
   lead.append(canvas,playback);
   panel.append(details,buttons,info,encode,progress,error);
@@ -88,7 +91,7 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
     stop();
     duration.value = String(take.seconds); first.value = take.first ?? ''; second.value = take.second ?? '';
     when.textContent = 'At ' + (take.seconds/2+.5).toFixed(1) + ' s';
-    details.textContent = r.name + ' · age ' + take.age + ' · motion seed ' + take.motion.seed + ' · ' + FPS + ' fps';
+    details.textContent = r.name + ' · age ' + take.age + ' · motion seed ' + take.motion.seed + (take.motion.offset ? ' · idle start ' + take.motion.offset + ' s' : '') + ' · ' + FPS + ' fps';
     info.textContent = 'A take carries age, motion settings and cues. Load it on another face to repeat the performance with that face’s camera and lighting.';
     error.textContent = '';
     bar.max = String(take.seconds * FPS - 1);
@@ -116,7 +119,7 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
       take = t; redraw();
     } catch (e) { error.textContent = 'Unchanged. ' + errorText(e); }
   };
-  const controls = [bar,play,duration,first,second,format,choose,reset,save];
+  const controls = [bar,play,duration,first,second,format,choose,reset,save,poses];
   let cancel = false;
   async function exportClip() {
     if (busy) { cancel = true; return; }

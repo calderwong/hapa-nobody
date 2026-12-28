@@ -15,6 +15,7 @@ import { emptySheet, place, portrait, reduce2 } from '../src/studio/print.ts';
 import { filename, manifest, zip } from '../src/studio/pack.ts';
 import { FINISH, original, parseRecipe, resolve } from '../src/identity/recipe.ts';
 import { landmarks, measure, predict, MARKS } from '../src/identity/reference.ts';
+import { castDefaults, castFrom } from '../src/identity/cast.ts';
 import { personFrom } from '../src/identity/person.ts';
 import { plan, preset, PRESETS } from '../src/identity/shots.ts';
 
@@ -26,8 +27,10 @@ test('the shipped ray mesh tracks all sampled positions on the full head to 0.02
   assert.throws(() => decodeMesh(new ArrayBuffer(8)));
   const base = kafaKur();
   assert.deepEqual(mesh.faces, Uint16Array.from(base.vekil.ucgen));
-  for (const name of PRESETS) {
-    const who = resolve(preset(name));
+  const lead = preset('Sen');
+  const cast = castFrom(lead,{...castDefaults(lead),spread:100});
+  for (const r of [...PRESETS.map(preset),...cast]) {
+    const who = resolve(r), name = r.name;
     for (const age of [8,18,24,38,58,67,90]) {
       const head = kafaKur({ ...personFrom(who), yas: icYas(age) });
       const { pos, eyes } = pose(mesh, who, age);

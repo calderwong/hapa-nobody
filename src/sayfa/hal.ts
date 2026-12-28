@@ -45,7 +45,17 @@ export class Huylu implements Davranis {
     if (action === 'blink' || action === 'startle') this.olay = action === 'blink' ? 'kirp' : 'irkil';
     else this.c.huy.oyna(action);
   }
-  karsila(yas?: boolean): void { this.c.karsila(yas); }
+  private entered = false;
+  karsila(yas?: boolean): void {
+    this.c.karsila(yas);
+    // A take may open partway into a natural idle. Advance the real actor
+    // once at the native rate. No skipped sounds or cues reach the page.
+    const seconds = this.settings?.offset ?? 0;
+    if (!yas && !this.entered && seconds > 0) {
+      this.entered = true;
+      this.adim(seconds, { kamera:[0,.016,.77], isaret:null, dokun:[], olay:null });
+    }
+  }
   adim(dt: number, g: HalGirdi): Hal {
     this.olay ??= g.olay; const n = Math.max(1, Math.ceil(dt * 120 - 1e-6)), ses: Hal['ses'] = []; let c!: CanliCikti; for (let i = 0; i < n; i++) { const q: HuyGirdi & { arac?: AracGirdi; isi?: IsiHal } = { isaret: g.isaret, kamera: g.kamera, gorunen: g.gorunen, olay: i ? [] : g.dokun }; if (g.isi) { q.isi = g.isi; q.F = g.F; if (g.arac) q.arac = i ? { ...g.arac, atis: undefined, carpti: undefined } : g.arac; /* atış ve çarpma bir kez */ } c = this.c.adim(dt / n, q); ses.push(...c.huy.ses); }
     const { L, R } = c.goz, { nefes: f } = c.huy, orta = (a: 'ust' | 'alt' | 'altYan' | 'kapali'): number => (L[a] + R[a]) / 2;

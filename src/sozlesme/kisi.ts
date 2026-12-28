@@ -1,3 +1,4 @@
+import type { Traits, Groom } from '../identity/traits.ts';
 import type { Motion } from '../identity/motion.ts';
 import type { Hair } from '../identity/recipe.ts';
 import type { Shape } from '../identity/shape.ts';
@@ -7,6 +8,8 @@ import type { Iris } from '../goz/kisilik.ts';
 export interface Kisi {
   /** Optional rest-shape and material controls. Legacy inputs keep the original tables. */
   shape?: Shape;
+  traits?: Traits;
+  groom?: Groom;
   hair?: Hair;
   motion?: Motion;
   tint?: [number, number];

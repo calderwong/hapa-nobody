@@ -11,7 +11,7 @@ export const DIALS = {
 } as const;
 export type Dial = keyof typeof DIALS;
 export const dialKeys = Object.keys(DIALS) as Dial[];
-export type Motion = Record<Dial, number> & { seed: number };
+export type Motion = Record<Dial, number> & { seed: number; offset?: number };
 export const NATURAL: Readonly<Motion> = Object.freeze({
   seed: -1, activity: 100, expression: 100, movement: 100, blinks: 100, breath: 100, attention: 100, warmth: 100,
 });
@@ -30,8 +30,13 @@ export function motionSeed(settings: Motion | undefined, seed: number) {
 export function readMotion(input: unknown): Motion {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Motion must be an object.');
   const m = input as Motion;
-  if (Object.keys(m).length !== dialKeys.length + 1) throw Error('Unexpected motion fields.');
-  const out = { ...NATURAL };
+  const hasOffset = Object.hasOwn(m,'offset');
+  if (Object.keys(m).length !== dialKeys.length + (hasOffset ? 2 : 1)) throw Error('Unexpected motion fields.');
+  const out: Motion = { ...NATURAL };
+  if (hasOffset) {
+    if (!Number.isInteger(m.offset) || m.offset! < 0 || m.offset! > 20) throw Error('Idle start must be from 0 to 20 seconds.');
+    out.offset = m.offset;
+  }
   for (const key of ['seed', ...dialKeys] as const) {
     const [, min, max] = key === 'seed' ? ['', -1, 999999] : DIALS[key];
     if (!Object.hasOwn(m, key) || !Number.isInteger(m[key]) || m[key] < min || m[key] > max)

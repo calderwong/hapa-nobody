@@ -8,6 +8,8 @@ import { Huylu } from '../src/sayfa/hal.ts';
 import { icYas } from '../src/yas/yas.ts';
 import { ACTIONS, isCue } from '../src/motion/behavior.ts';
 import { Player } from '../src/motion/player.ts';
+import { posePlan, parseMoments, keyMoments } from '../src/motion/poses.ts';
+import { lineup } from '../src/identity/lineup.ts';
 import { TakePlayer, parseTake, takeFor, FPS } from '../src/motion/take.ts';
 import { NATURAL, STYLES, dialKeys } from '../src/identity/motion.ts';
 import { personFrom } from '../src/identity/person.ts';
@@ -88,6 +90,32 @@ test('the same take survives rewind, changes of appearance, and arbitrary sample
     {motion:{...NATURAL}},{script:'x'},{first:false}])
     assert.throws(() => parseTake(JSON.stringify({...take,...bad})));
   assert.throws(() => parseTake(' '.repeat(4097)));
+});
+
+test('an idle offset reproduces an uninterrupted native performance and survives saving a take', () => {
+  const r = customized();
+  const a = new Player(resolve(r),r.view.age);
+  for (let i=0; i<6*FPS; i++) a.advance(1 / FPS);
+  r.motion.offset = 6;
+  const same = parseTake(JSON.stringify(takeFor(r)));
+  assert.equal(same.motion.offset,6);
+  const b = new TakePlayer(personFrom(resolve(r)),same);
+  for (let i=0; i<60; i++) assert.deepEqual(snapshot(a.advance(1 / FPS)),snapshot(b.sample(i)));
+  for (const offset of [-1,.5,null,21,'6']) assert.throws(() => validate({...r,motion:{...r.motion,offset}}));
+});
+
+test('pose sheets reserve cue responses and compare the same frame at the same age across faces', () => {
+  const a = preset('Rowan'), b = preset('Vale');
+  const t = { ...takeFor(a), seconds:4, first:'kikir', second:'tekKas' };
+  const auto = keyMoments(resolve(a),t);
+  assert.equal(auto.length,4);
+  assert(auto.includes(0)); assert(auto.some(i=>i > 24 && i < 57));
+  assert(auto.some(i=>i > 60 && i < 92));
+  const plan = posePlan(a,t,lineup([a,b],false,true),'50, 0, 91');
+  assert.deepEqual(plan.shots.map(s=>s.frame),[50,0,91,50,0,91]);
+  assert(plan.shots.every(s=>s.view.age===t.age && s.person.motion.seed===t.motion.seed));
+  assert.deepEqual(plan.shots.map(s=>s.person.seed),[a.seed,a.seed,a.seed,b.seed,b.seed,b.seed]);
+  for (const bad of ['','-1','95,96','7,7','1,2,3,4,5,6','2e1','1.5']) assert.throws(()=>parseMoments(bad,t,2));
 });
 
 test('age interpolation, dial changes and repeated tuning are local to one actor', () => {
