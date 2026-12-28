@@ -32,6 +32,7 @@ button.text:hover:not(:disabled) { color: #ffe1a8; background: #f6c96d0c; border
 button.icon { font: 18px/1 var(--mono); width: 35px; padding: 0; background: transparent; border-color: transparent; }
 button[aria-pressed=true], button.active { border-color: #bb9655; background: #39332a; color: #ffe0a0; }
 button.wide { width: 100%; }
+#lineup { margin-top: 14px; }
 h1, h2 { color: var(--ink); font: 400 26px/1.18 var(--serif); letter-spacing: -.025em; }
 h2 { font-size: 22px; }
 h3, .eyebrow { color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: .155em; font-size: 10.5px; }

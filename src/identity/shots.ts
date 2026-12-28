@@ -4,9 +4,10 @@ export interface Shot {
   title: string;
   view: View;
   person: Identity;
+  member?: number;
 }
 export interface Plan {
-  layout: Recipe['sheet']['layout'];
+  layout: Recipe['sheet']['layout'] | 'lineup';
   columns: number;
   rows: number;
   shots: Shot[];
@@ -23,7 +24,7 @@ export function degrees(n: number): string {
 
 export function plan(recipe: Recipe): Plan {
   const r = validate(recipe), { view, sheet } = r;
-  const { ages, angles, count, layout, labels } = sheet;
+  const { ages, angles, count, layout } = sheet;
   const person = resolve(r), shots: Shot[] = [];
   const add = (title: string, delta: Partial<View>, p = person) =>
     shots.push({ title, view: { ...view, ...delta }, person: p });
@@ -47,6 +48,11 @@ export function plan(recipe: Recipe): Plan {
       }
   }
   const columns = layout === 'matrix' ? angles.length : shots.length <= 5 ? shots.length : Math.ceil(count / 2);
+  return arrange(layout, shots, columns, sheet);
+}
+
+export function arrange(layout: Plan['layout'], shots: Shot[], columns: number, sheet: Recipe['sheet']): Plan {
+  const { labels } = sheet;
   const rows = Math.ceil(shots.length / columns);
   const heightFactor = labels ? 1.34 : 1.25;
   const limit = Math.min(MAX_SIDE / columns, MAX_SIDE / (rows * heightFactor),

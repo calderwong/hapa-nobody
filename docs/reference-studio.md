@@ -1,0 +1,147 @@
+# Reference Studio
+
+Use **studio.html** to find a face quickly, match a few proportions, then draw the same person across different shots. Save **one recipe per identity**. Save **one setup per job** to reuse the same camera and light on someone else. When skin, eyes and individual hairs matter, send the chosen face to **index.html** once and capture several views there.
+
+Both pages work offline after the build. There is no generation service, account, model download or API key.
+
+## First run
+
+With Node 24.2 or later and the lockfile in this checkout, run
+
+```sh
+npm ci
+npm run build
+```
+
+Open `dist/studio.html` in a modern browser. Keep `dist/index.html` in the same folder for detailed captures. If you only need Studio, `npm run build:studio` builds just that page. In development use `npm run dev` and visit [the editor](http://127.0.0.1:5510/studio.html). The site root opens the heavier original experience.
+
+1. Start with Rowan, Vale or Sen. Pick **Original** for the unmodified proportions. **Duplicate** gives your copy its own ID. Rename it.
+2. Drag the head to rotate it. **Shape** adjusts proportions. **Look** controls appearance, camera and light. Click any numeric value to type it. Double-click a slider to reset it.
+3. Try **Sheet → Orthographic sculpture**, then **View sheet**. Try **Studio lighting** to keep the pose and move the key light. Select a thumbnail to inspect its settings.
+4. **Save recipe** writes a small JSON file. Keep this file for future changes. **Export → Reference pack** adds each shot as a PNG, a captioned or uncaptioned sheet, a reusable setup and a manifest.
+5. **Open recipe** brings the face back. Undo and redo keep up to 60 changes in the current session. Closing the page clears unsaved edits. A comparison with Original only changes the preview.
+
+## Make a face from references
+
+To practice with no outside files, choose **Add reference → Try a sample → Place sample marks → Use measurements**. Try the profile option too. These samples are projections from the model and have known landmarks. A real photograph will be less cooperative.
+
+Use a relaxed, closed-mouth front view and a true side view of the same person. Keep the camera level and avoid wide-angle closeups. Use evenly lit images you have permission to use. Each PNG, JPEG or WebP may be up to 8 MiB and 16 megapixels, with a 16,384 px edge limit. Studio works on a canvas up to 1,280 px on its long side.
+
+| View | Mark in order | What it guides |
+| --- | --- | --- |
+| Front | Both pupil centers, cheek edges, jaw corners, outer nostril wings, closed mouth corners, then the bottom of the chin | Face, jaw, nose and mouth widths, plus chin length |
+| Profile, either direction | Nose root, front of upper lip, nose tip, front of chin, crown of skull | Nose and chin projection, plus upper head height |
+
+Left and right refer to the image on your screen. Drag a mark to correct it. **Age in image** belongs to the source. The **Age** slider controls the output. Add up to four views and reduce **Weight** on a less reliable one. Zero weight removes its effect. Relative weights matter when multiple views constrain the same features.
+
+**Use fitted proportions** sets influence to 100% and clears trims on measured features. Check the front and both profiles. If a feature hits a limit, check your placement and perspective first. Reduce **Reference influence** for a looser interpretation. Cheek fullness and brow ridge are artistic controls. Eye spacing remains tied to the original eye attachments.
+
+**Current error** is the weighted RMS discrepancy of the chosen ratios after seed and trim changes. Front distances are measured in units of pupil spacing. Profiles use nose-root to upper-lip distance. A value of 2% means about 0.02 of those baselines. It cannot tell you how much a portrait resembles someone.
+
+## What each dial changes
+
+| Control | Values and behavior |
+| --- | --- |
+| Seed | 0–999999. Reuse it for the same procedural choices. A name never drives the face. **New** creates a new ID and seed and retains trims and references. If variation was zero, New raises it to 50%. |
+| Seed variation | 0–100%. Zero suppresses random changes to shape and complexion. Fine surface grain and simulation details still use the seed. |
+| Reference influence | 0–100%. Blends the fit into features observed by active references. Unmeasured features keep their seeded values. |
+| Shape | Ten trims from −100 to 100. A zero trim keeps the current blend. The endpoints reach the allowed extremes. Hover for the combined value. |
+| Appearance | Pigment and flush from −100 to 100, four iris colors and six hair tone choices including Original. The preview tints coverage masks. WebGPU shades individual scalp and brow strands while retaining age-related greying. |
+| Camera | Age 8–90, horizontal turn ±180°, tilt ±40°, zoom 75–150%, lens 35–180 mm or orthographic. |
+| Light | Direction ±180°, elevation −30° to 85°, fill 0–100%. |
+| Surface | Portrait, clay, wire, depth or camera-space normals. Slate, paper or transparent background. Depth is a normalized visual guide. Normals and depth are 8-bit previews with antialiased edges. |
+| Output | 4∶5 portraits, target widths 384, 640 or 1024 px. A whole sheet fits within 4,096 px per edge and 12 million pixels including captions. Check actual dimensions in Sheet. |
+
+## Reuse the same direction across a cast
+
+Use **Sheet → Save setup**. Open another identity, then **Sheet → Load setup**. The new face keeps its own seed, appearance, measurements and simulation quality. The setup replaces its view, including age, light, finish and shot list.
+
+- **Turnaround** and **Lighting study** take one to five angles in the given order. The former turns the camera, the latter moves the key.
+- **Age progression** holds the camera fixed for one to five ages. **Ages × angles** makes one row per age, up to 25 images.
+- **Seed variations** compares two to eight consecutive seeds. Select a different seed thumbnail to create an editable identity from it.
+- **Sheet → Compare saved faces** adds one to four recipes beside the current face. Use one pose or all turn angles. Everyone uses the first recipe’s camera, finish, light and age unless **Keep each face’s saved age** is on. Captions identify people by number. The preview and ZIP map numbers to names. **Open recipe** on `lineup.nobody.json` recreates the comparison without changing the face on your desk.
+
+The **Head surface** OBJ uses metres, +Y up and +Z forward. It contains the neutral preview surface at the selected age. It leaves out eyeballs, strand hair, textures, rig and expressions. Use it for blocking or sculpting.
+
+## Detailed captures
+
+Choose **Open simulation**. The default uses reduced settings with two compute workers. Full detail can use more memory and workers. Select 4, 12 or 32 samples per still. The choices carry into **Save recipe**. Launch requires a WebGPU-capable browser and hardware. Close a finished simulation tab before opening another on a memory-constrained machine.
+
+- **Save frame PNG** takes the live viewer image without controls.
+- After age data loads, the **angles ZIP** or **lights ZIP** button freezes one expression at the current age. All views reuse the loaded scene. Cancel stops the series and releases it back to the viewer.
+- A lighting setup varies the light. Other layouts use the turn angles at the current age. Use Studio for age and seed sweeps. The detailed series uses its own skin, hair, lighting model and background. Orthographic framing is approximated from four metres. Individual detailed PNGs keep the requested width even if the contact sheet must shrink.
+- Unzip the set. **Open recipe** accepts either `manifest.json` or `identity.nobody.json` from a detailed set. It creates an editable capture with its own ID, exact resolved trims, zero variation, the visible age, camera and sampling settings. It excludes the original label and reference records. Keep the original recipe for the weight controls. Live expression, blink, gaze, physics and exact GPU pixels can vary between runs.
+
+## Run from a terminal
+
+These commands use the same CPU renderer as Studio. Each `--out` expects a new directory. `--check` validates and prints the planned settings without building the mesh or writing output.
+
+```sh
+node tools/reference.mjs --preset Rowan --out exports/rowan
+node tools/reference.mjs --preset Vale --out exports/vale
+
+# Reuse a camera, change the person and request a nine-tile study.
+node tools/reference.mjs --input exports/vale/identity.nobody.json \
+  --setup exports/rowan/setup.nobody-shots.json --layout matrix \
+  --angles=-90,0,90 --ages 24,48,72 --size 640 --out exports/ages
+
+# Compare two saved people at the same age and under the same light.
+node tools/reference.mjs --input exports/rowan/identity.nobody.json \
+  --compare exports/vale/identity.nobody.json --turns \
+  --angles=-45,0,45 --age 35 --out exports/cast
+
+# Make a new identity. Remove --check and add --out exports/next to render.
+node tools/reference.mjs --input exports/rowan/identity.nobody.json \
+  --duplicate --name River --seed 259 --variation 47 --shape jaw=25,chin=-18 \
+  --iris brown --hair chestnut --finish clay --lens 0 --check
+
+node tools/reference.mjs --resume exports/cast
+node tools/reference.mjs --help
+```
+
+Repeat `--compare FILE` up to four times. Use `--own-ages` to keep individual ages. A single-face job also writes `portrait.png` and `surface.obj`. The terminal stores `--quality` and `--samples` in the recipe for the next WebGPU launch. It never starts a browser.
+
+Each run writes its recipe or lineup first. After interruption, `--resume DIR` re-renders from that saved file, verifies existing files byte for byte, writes missing files and refuses conflicting ones. Keep the same checkout and Node version for strict replay. If the initial recipe itself is missing or corrupt, start in a new directory from a known good copy.
+
+## Privacy and formats
+
+Input images stay in the local marking session. Closing it releases the canvases. An identity contains the image SHA-256, normalized ratios, age, weight and record IDs. A lineup contains every participating recipe. Treat these files and their ZIPs as personal data when based on a real subject. Share only the intended deliverables. Avoid committing downloads. Local work belongs under `references/`, `private/` or `exports/`.
+
+| File | Contents |
+| --- | --- |
+| `identity.nobody.json` | `hapa-nobody/identity@1`, or `@2` for hair tone, detailed options and tenth-precision capture values. Both versions open in Studio and the CLI. |
+| `setup.nobody-shots.json` | `hapa-nobody/shots@1` with view and sheet settings only. |
+| `lineup.nobody.json` | `hapa-nobody/lineup@1` ordered recipes and age/pose choices. Repeated IDs can represent different revisions. |
+| `manifest.json` | A list of resolved frames and their positions in the sheet for Studio. Detailed captures use `hapa-nobody/detail@2` with an embedded replay recipe. |
+
+Simulation links include bounded camera and resolved face parameters. They omit photos, original IDs, names, source hashes and landmark measurements. Treat the parameters themselves as identifying if relevant. The original viewer may cache startup data in IndexedDB. Custom faces bypass the large derived cache to prevent cross-identity reuse and per-person disk growth. They still incur a full simulation startup per new face.
+
+## How the two renderers connect
+
+The original [Nobody](https://github.com/EddizEge/nobody) by Ediz Ege Mercan encodes measurements of a single fictional man at ages 8, 24, 58 and 90. His input portraits and the tools that generated the measurement tables are absent. This adaptation works within that mesh. It cannot reconstruct an arbitrary portrait, swap the skull topology or derive a new expression rig from a reference.
+
+### Why opening a face was expensive
+
+The original page builds its data on the visitor’s machine. At startup it compiles WebGPU pipelines while workers prepare the subdivided skin, pores, cloth, hair and age data. The upstream reference run describes 197,162 hairs and a 51,855-tetrahedron tissue model. A quality switch can lower the cost of drawing each frame while leaving much of this startup work in place.
+
+Studio moves geometry preparation to build time. Its 738 kB HTML contains its own mesh and renderer. The separate 3.41 MB viewer carries the simulation. Neither choosing a seed nor fitting a reference opens that viewer. A CLI render constructs its mesh once per job, including a whole lineup. A detailed set reuses one loaded face, worker and GPU buffers to vary camera or light. Changing the underlying face still requires a new simulation launch.
+
+### Where to change behavior
+
+| Source | Responsibility |
+| --- | --- |
+| `src/identity/recipe.ts` and `reference.ts` | Validate portable inputs and issue IDs independently of names and seeds. Fit bounded, weighted proportions against the age-specific model. Blend each observed axis with the seed, then apply its manual trim. |
+| `src/identity/shape.ts`, `src/kafes/kafa.ts` and `src/yas/` | Apply a smooth position-based displacement to the 58-year rest surface and scale it with the age field. Protect eye contact and the neck seam. Preserve topology, UV assignments and the original `Kisi.ad` lookup key. |
+| `tools/model.mjs`, `tools/occlusion.mjs` and `vite.config.ts` | At build time pack the existing 27,841-vertex proxy, three age deltas, masks and occlusion. Store coordinates in 0.01 mm units and embed the compressed data in Studio. |
+| `src/studio/` and `tools/reference.mjs` | Reuse the CPU projection, rasterizer, materials, captions, shot planning and export geometry in the browser and CLI. |
+| `src/sayfa/`, `src/cizici/`, `src/kil/` and `src/doku/` | Send validated inputs to the scene and compute workers. The detailed path uses the 165,855-vertex head, original simulation, strand shading and multisampled captures. Restore live drawing after the series. |
+
+For a new base family, acquire a permitted multi-view portrait set and calibrated landmarks, refit the neutral head and age deltas, then recalibrate eyes, lips, hair roots, masks and expressions together. The current fitted traits remain constraints even at extreme dial settings. `node tools/calibration.mjs` prints the landmark basis for the current template. It is useful for checking `src/identity/basis.ts` after geometry changes.
+
+For a new local shape control, start with a bounded displacement in `src/identity/shape.ts`. Give it a separate named seed stream. Define how older recipes acquire a neutral value before changing the required shape keys. If a reference can constrain the control, add its basis points, projection and fit test. Check the age anchors, extreme trims, UV seams, eyelids and mouth in both renderers. Adding a camera setup needs only the shot presets and UI selector.
+
+### Verification
+
+Run `npm run typecheck`, `npm test` and `npm run build`. The tests compare proxy vertices with their corresponding full-head vertices across presets and ages, with a 0.02 mm tolerance. That tolerance describes packing and deformation at shared points only. It says nothing about unsampled surface detail or portrait likeness.
+
+For browser changes, open the built files offline. Check a reference fit, save and reopen, export a sheet and compare with the CLI. For renderer changes, also exercise a custom face, cancellation, resizing and a subsequent live capture on WebGPU hardware. On the development Mac, a local Chromium run showed the first Studio portrait and five thumbnails in about 0.3 seconds with no simulation workers. Detailed lighting took about 7–12 seconds to appear in two example runs. A five-view set took about three more seconds after warmup at 32 samples. The inputs for these checks were synthetic. Resemblance to real people has not been evaluated. Startup depends on browser, hardware, cache state, viewport and concurrent load.

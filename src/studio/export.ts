@@ -1,5 +1,6 @@
 import { detailedPath, type DetailedViews } from '../identity/detail.ts';
 import { resolve, shotSetup, type DetailOptions, type Recipe } from '../identity/recipe.ts';
+import { LINEUP_FILE, lineupSetup, planLineup, type Lineup } from '../identity/lineup.ts';
 import { plan, type Plan } from '../identity/shots.ts';
 import { toOBJ, type Mesh } from './model.ts';
 import { portrait, emptySheet, place } from './print.ts';
@@ -17,11 +18,12 @@ const tick = () => new Promise<void>(resolve => requestAnimationFrame(() => reso
 export function describe(out: Plan) {
   return out.shots.length + (out.shots.length === 1 ? ' view' : ' views') + '  ·  ' + out.width + ' × ' + out.height + ' px';
 }
-export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'preview') {
-  const { content, signal, close } = modal(initial === 'preview' ? 'Sheet preview' : 'Export references',
+export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'preview', group?: Lineup) {
+  const { content, signal, close } = modal(group ? 'Identity comparison' : initial === 'preview' ? 'Sheet preview' : 'Export references',
     initial === 'preview' ? 'sheet-dialog' : 'export-dialog');
-  const out = plan(recipe);
-  const description = el('p', recipe.name + '  ·  ' + describe(out), 'mono quiet');
+  const out = group ? planLineup(group) : plan(recipe);
+  const name = group ? group.members.map((m, i) => '0' + (i + 1) + ' ' + m.name).join('  /  ') : recipe.name;
+  const description = el('p', name + '  ·  ' + describe(out), 'mono quiet');
   const options = el('div', undefined, 'export-options');
   const status = el('p', '', 'subtle');
   const progress = el('progress');
@@ -33,7 +35,7 @@ export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'pre
   async function run(format: Format | 'preview') {
     options.replaceChildren();
     progress.hidden = format === 'portrait' || format === 'obj';
-    const stem = filename(recipe.name);
+    const stem = group ? 'nobody-lineup' : filename(recipe.name);
     try {
       status.textContent = 'Preparing ' + recipe.name + '…';
       await tick();
@@ -54,10 +56,18 @@ export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'pre
           if (signal.aborted) return;
           const tile = portrait(mesh, out.shots[i], out.scale);
           place(sheet, out, i, tile);
-          if (format === 'pack') files.set(sequenceName(i), await imageBlob(tile));
+          if (format === 'pack' || group) files.set(sequenceName(i), await imageBlob(tile));
           progress.value = i + 1;
         }
         if (signal.aborted) return;
+        async function savePack(png: Blob) {
+          files.set('sheet.png', png);
+          files.set(group ? LINEUP_FILE : 'identity.nobody.json', jsonBlob(group ?? recipe));
+          files.set('setup.nobody-shots.json', jsonBlob(group ? lineupSetup(group) : shotSetup(recipe)));
+          files.set('manifest.json', jsonBlob(manifest(recipe, out, group)));
+          const blob = await zip(files);
+          if (!signal.aborted) download(blob, stem + '-references.zip');
+        }
         if (format === 'preview') {
           const preview = el('canvas', undefined, 'checkered');
           show(preview, sheet);
@@ -72,19 +82,26 @@ export function exportDialog(mesh: Mesh, recipe: Recipe, initial?: Format | 'pre
           content.insertBefore(preview, options);
           options.append(save);
           status.textContent = '';
+          if (group) {
+            const info = 'The ZIP includes every recipe, name and reference measurement. Reopen lineup.nobody.json with Open recipe. The sheet uses numbers for names.';
+            status.textContent = info;
+            const saveGroup = button('Save comparison ZIP', async () => {
+              saveGroup.disabled = true;
+              try {
+                const png = await imageBlob(sheet);
+                if (!signal.aborted) await savePack(png);
+              } catch (e) { status.textContent = errorText(e); }
+              finally { saveGroup.disabled = false; }
+            });
+            options.append(saveGroup);
+          }
           return;
         }
         status.textContent = 'Encoding…';
         const png = await imageBlob(sheet);
         if (signal.aborted) return;
-        if (format === 'pack') {
-          files.set('sheet.png', png);
-          files.set('identity.nobody.json', jsonBlob(recipe));
-          files.set('setup.nobody-shots.json', jsonBlob(shotSetup(recipe)));
-          files.set('manifest.json', jsonBlob(manifest(recipe, out)));
-          const blob = await zip(files);
-          if (!signal.aborted) download(blob, stem + '-references.zip');
-        } else download(png, stem + '-sheet.png');
+        if (format === 'pack') await savePack(png);
+        else download(png, stem + '-sheet.png');
       }
       if (!signal.aborted) close();
     } catch (e) {
@@ -138,6 +155,7 @@ export function helpDialog() {
     ['Start with a face', 'Choose a starting face, then use New to change the seed while keeping your trims, references and shot setup. Variation controls the strength of the seed. Duplicate keeps the appearance and assigns a new identity ID.'],
     ['Work from references', 'Add up to four front views or profiles of the same subject. Mark the indicated points. Weight sets the contribution of each view to its measured features. Influence blends fitted proportions with the seed. A single template limits the likeness.'],
     ['Compose the shot', 'Drag the head, use the arrow keys or pick a frame below it. Change lens, iris, hair tone, skin and lighting in Look. Shape trims always apply after the reference blend. Compare original temporarily shows the upstream head at the selected age.'],
+    ['Compare identities', 'In Sheet, compare up to four saved faces with the current one using its light and camera. Select individual ages to retain the age on each recipe. Open a saved lineup to repeat the comparison.'],
     ['Reuse a setup', 'In Sheet, load or save the camera, lighting, age, style and layout independently of the face. Choose a shot preset to try a modeling, lighting or age study.'],
     ['Save a repeatable result', 'Save recipe stores this identity and the shot settings as JSON. Open recipe restores them. Save before closing the page. Nothing is saved automatically. Export uses your edits even when comparing the original.'],
     ['Credits', 'Adapted from Nobody by Ediz Ege Mercan, © 2026, MIT. The offline preview uses his measured geometry with a separate surface renderer. License and third-party notices are included in this HTML file.'],

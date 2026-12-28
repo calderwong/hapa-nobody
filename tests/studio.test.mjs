@@ -61,7 +61,7 @@ test('PNG bytes replay from recipe alone and every camera and appearance dial mo
   for (const [key, value] of Object.entries({ age: 8, yaw: 90, pitch: -26, light: 30, elevation: 2,
     fill: 67, lens: 0, zoom: 110, background: 'clear' }))
     assert.ok(!baseline.equals(out({ ...r, view: { ...r.view, [key]: value } })), key);
-  for (const [key, value] of Object.entries({ seed: 0, variation: 0, iris: 'brown', pigment: -100, flush: 100 }))
+  for (const [key, value] of Object.entries({ seed: 0, variation: 0, iris: 'brown', hair: 'copper', pigment: -100, flush: 100 }))
     assert.ok(!baseline.equals(out({ ...r, [key]: value })), key);
   const modes = FINISH.map(finish => out({ ...r, view: { ...r.view, finish } }).toString('base64'));
   assert.equal(new Set(modes).size, FINISH.length);

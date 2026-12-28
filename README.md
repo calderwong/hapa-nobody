@@ -2,10 +2,15 @@
 
 [Hapa source](https://github.com/calderwong/hapa-nobody) · **Adapted** from [Nobody by Ediz Ege Mercan](https://github.com/EddizEge/nobody) · [Attribution](NOTICE.md) · [Work record](.hapa/board.json)
 
-**Start with the lightweight Reference Studio.** Choose or create a face, bring in front
-views, and save one editable recipe for a turnaround, age study, lighting study or seed
-comparison. One existing measured head supplies the topology and age data. The source
-portraits and the original fitting software were never in this repository.
+**Start with [Reference Studio](docs/reference-studio.md).** Create a face with a seed,
+ten shape controls and optional front or side references. Save an editable identity, reuse a
+shot setup across different people, or compare two to five faces on one sheet. Studio runs
+on the CPU. Open the detailed WebGPU simulation only when you need it.
+
+This fork starts with one measured fictional head. It retains the original facial structure,
+age model, strand layout and expressions. The source portraits and the original fitting
+software were never in this repository. See the [workflow and code map](docs/reference-studio.md#how-the-two-renderers-connect)
+for the scope and limits of these controls.
 
 Use Node 24.2+ with built-in TypeScript support. Run these commands from this checkout.
 
@@ -20,11 +25,18 @@ npm run references -- --preset Rowan --out exports/rowan
   `npm run build:studio`. Choose **Add reference → Try a sample** to walk through a fit.
 - **Save recipe** stores the face, measurements and shot settings. **Export → Reference pack**
   writes individual PNGs, a sheet, a shot manifest and the recipe. **Open recipe** restores the edits.
+- **Sheet → Save setup** transfers camera, age, light, finish and shot list to a different face.
+  **Compare saved faces** applies the current framing to one to four additional recipes.
 - **index.html** is the detailed WebGPU simulation. Keep it beside `studio.html` for
-  **Open simulation**. It starts only when you open it. The original viewer is still at the server root.
+  **Open simulation**. Export a set of angles or light directions in one load.
+  Reopen the detailed ZIP’s `manifest.json` or `identity.nobody.json` in Studio.
+  The original viewer is still at the server root.
 - **Command line** runs the same preview renderer and also writes a neutral OBJ. For example,
   `npm run references -- --input exports/rowan/identity.nobody.json --layout matrix --out exports/matrix`.
   Use `npm run references -- --help` for flags and `--check` to inspect a plan without loading geometry.
+
+Run `npm run typecheck` and `npm test` for the source checks. See the
+[guide](docs/reference-studio.md) for batch examples, recovery and browser checks.
 
 Use images you are permitted to use. No face recognition, outside provider or automatic
 portrait reconstruction is involved. The editor keeps source pixels in memory while marking.

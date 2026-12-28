@@ -4,7 +4,7 @@ export const MAX_EDGE = 1280;
 
 function check(width: number, height: number) {
   if (!width || !height || width > 16384 || height > 16384 || width * height > MAX_PIXELS)
-    throw Error('Choose a front view up to 16 megapixels and 16,384 px per side.');
+    throw Error('Choose a reference up to 16 megapixels and 16,384 px per side.');
   return { width, height };
 }
 

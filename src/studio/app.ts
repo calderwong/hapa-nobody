@@ -3,6 +3,7 @@ import './responsive.css';
 import packed from 'virtual:nobody-mesh';
 import { decodeMesh, type Mesh } from './model.ts';
 import { original, validate, parseRecipe, parseSetup, applySetup, shotSetup, newId, upgrade, MAX_BYTES, type Recipe } from '../identity/recipe.ts';
+import { LINEUP, lineup, MAX_DOCUMENT, parseDocument } from '../identity/lineup.ts';
 import { shapeFrom } from '../identity/shape.ts';
 import { preset, shotPreset } from '../identity/shots.ts';
 import { History } from './history.ts';
@@ -117,8 +118,12 @@ function start(mesh: Mesh) {
     input('file').value = '';
     if (!f) return;
     try {
-      if (f.size > MAX_BYTES) throw Error('Recipe exceeds 16 KiB.');
-      const loaded = parseRecipe(await f.text());
+      if (f.size > MAX_DOCUMENT) throw Error('File exceeds the document limit.');
+      const loaded = parseDocument(await f.text());
+      if (loaded.schema === LINEUP) {
+        exportDialog(mesh, loaded.members[0], 'preview', loaded);
+        return;
+      }
       replace(loaded);
       notice('Opened ' + loaded.name + '.');
     } catch (e) {
@@ -143,6 +148,21 @@ function start(mesh: Mesh) {
       notice('Applied shot settings to ' + current().name + '.');
     } catch (e) {
       notice('Setup unchanged. ' + (e instanceof SyntaxError ? 'Choose a valid JSON file.' : errorText(e)), true);
+    }
+  };
+  btn('lineup').onclick = () => input('lineup-files').click();
+  input('lineup-files').onchange = async () => {
+    const files = Array.from(input('lineup-files').files ?? []);
+    input('lineup-files').value = '';
+    if (!files.length) return;
+    try {
+      if (files.length > 4 || files.some(f => f.size > MAX_BYTES)) throw Error('Select up to four individual recipes, each up to 16 KiB.');
+      const lead = current();
+      const turns = input('turns').checked, ages = input('own-ages').checked;
+      const others = await Promise.all(files.map(async f => parseRecipe(await f.text())));
+      exportDialog(mesh, lead, 'preview', lineup([lead, ...others], turns, ages));
+    } catch (e) {
+      notice('Cannot compare. ' + (e instanceof SyntaxError ? 'Choose saved recipe files.' : errorText(e)), true);
     }
   };
   btn('export').onclick = () => exportDialog(mesh, current());

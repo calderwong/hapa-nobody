@@ -20,7 +20,7 @@
     </div>
     <nav aria-label="File actions">
       <div class="history"><button class="icon" id="undo" title="Undo (⌘/Ctrl Z)" aria-label="Undo" disabled>↶</button><button class="icon" id="redo" title="Redo (⌘/Ctrl Shift Z)" aria-label="Redo" disabled>↷</button></div>
-      <button id="open" title="Open an identity recipe or a detailed capture manifest">Open<span> recipe</span></button>
+      <button id="open" title="Open an identity, a lineup or a detailed capture manifest">Open<span> recipe</span></button>
       <input id="file" type="file" accept=".nobody.json,.json,application/json" hidden>
       <button id="save">Save<span> recipe</span></button>
       <button id="export" class="primary"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 12v5h14v-5"/></svg>Export</button>
@@ -133,7 +133,12 @@
         <div class="row setup-actions"><button id="load-setup">Load setup</button><button id="save-setup">Save setup</button></div>
         <input type="file" id="setup-file" accept=".nobody-shots.json,.json,application/json" hidden>
         <p class="subtle">A setup holds age, camera, lighting, style and sheet settings. Loading one keeps this face and its measurements.</p>
-        <p class="subtle">For individual shots and settings, choose the reference pack under Export.</p>
+        <h3>Compare identities</h3>
+        <p class="subtle">Add one to four saved faces. All use the current camera, light, finish and age unless you keep their own ages.</p>
+        <label class="check"><input type="checkbox" id="turns"> Use the turn angles for each face</label>
+        <label class="check"><input type="checkbox" id="own-ages"> Keep each face’s saved age</label>
+        <button id="lineup" class="wide">Compare saved faces…</button>
+        <input type="file" id="lineup-files" accept=".json,application/json" hidden multiple>
       </section>
     </aside>
   </main>

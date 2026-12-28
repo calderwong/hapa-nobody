@@ -11,7 +11,8 @@ path and the age anchors at 8, 24, 58 and 90. Treat `Kisi.ad` as a key into the 
 tables. Keep a new identity's editable label separate. Preserve vertex order, UV seams, masks, eye
 and mouth attachment points. Exercise the unchanged original and a non-default identity.
 
-Install the locked development tools with `npm ci`. Run `npm run typecheck` and `npm run build`.
+Install the locked development tools with `npm ci`. Run `npm run typecheck`, `npm test` and `npm run build`.
+See [Reference Studio](docs/reference-studio.md) for file formats, calibration and browser checks.
 Build and render are separate checks. The expensive WebGPU simulation opens only on explicit request.
 Never infer a person's appearance from a name. Distinguish supplied measurements, procedural changes
 and the original artist's fitted data. Retain only intentional, portable work products.

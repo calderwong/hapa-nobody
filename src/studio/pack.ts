@@ -1,3 +1,4 @@
+import { LINEUP_FILE, type Lineup } from '../identity/lineup.ts';
 import type { Recipe } from '../identity/recipe.ts';
 import type { Plan } from '../identity/shots.ts';
 
@@ -6,10 +7,14 @@ export function filename(name: string) {
 }
 export const sequenceName = (i: number) => 'view-' + String(i + 1).padStart(2, '0') + '.png';
 
-export function manifest(r: Recipe, out: Plan) {
+export function manifest(r: Recipe, out: Plan, group?: Lineup) {
   const { shots, ...sheet } = out;
   return {
-    schema: 'hapa-nobody/references@1', identity: r.id, recipe: 'identity.nobody.json', setup: 'setup.nobody-shots.json',
+    ...(!group ? { schema: 'hapa-nobody/references@1', identity: r.id, recipe: 'identity.nobody.json' } : {
+      schema: 'hapa-nobody/lineup-views@1', recipe: LINEUP_FILE,
+      members: group.members.map((m, i) => ({ member: i + 1, id: m.id, name: m.name })),
+    }),
+    setup: 'setup.nobody-shots.json',
     renderer: 'studio-cpu-v1', sheet: { ...sheet, file: 'sheet.png' },
     frames: shots.map((s, i) => ({
       ...s, file: sequenceName(i), x: i % out.columns * out.scale,
