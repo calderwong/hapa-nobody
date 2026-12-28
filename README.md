@@ -2,6 +2,13 @@
 
 [Hapa source](https://github.com/calderwong/hapa-nobody) · **Adapted** from [Nobody by Ediz Ege Mercan](https://github.com/EddizEge/nobody) · [Attribution](NOTICE.md) · [Work record](.hapa/board.json)
 
+> **Original work · [Nobody](https://github.com/EddizEge/nobody) by [Ediz Ege Mercan](https://github.com/EddizEge)**<br>
+> [Meet him](https://lab.edizegemercan.com/play/nobody/) · [Watch the film](https://lab.edizegemercan.com/posts/nobody/#film) · [Read the article](https://lab.edizegemercan.com/posts/nobody/) · [Upstream credits](https://github.com/EddizEge/nobody#credits)<br>
+> Mercan directed the original and credits Claude Opus 5.6 in Claude Code for the code and
+> measurement scripts. The measurements come from Gemini portraits of one fictional person
+> at 8, 24, 58 and 90. His research credits include Paul Ekman and Wallace Friesen’s
+> Facial Action Coding System. [Read the complete credits offline](NOTICE.md#credits).
+
 **Start with [Reference Studio](docs/reference-studio.md).** Create a face with a seed,
 ten shape controls and optional front or side references. Save an editable identity, reuse a
 shot setup across different people, or compare two to five faces on one sheet. Studio runs

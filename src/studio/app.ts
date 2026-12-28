@@ -12,7 +12,8 @@ import { dials } from './panels.ts';
 import { addReference } from './measure.ts';
 import { exportDialog, simulationDialog, helpDialog } from './export.ts';
 import { filename } from './pack.ts';
-import { btn, download, errorText, get, input, jsonBlob, notice, select } from './ui.ts';
+import { appendCredits } from '../credits.ts';
+import { modal, btn, download, errorText, get, input, jsonBlob, notice, select } from './ui.ts';
 
 function start(mesh: Mesh) {
   const state = new History(preset('Rowan'));
@@ -170,6 +171,7 @@ function start(mesh: Mesh) {
   btn('sheet-preview').onclick = () => exportDialog(mesh, current(), 'preview');
   btn('open-detail').onclick = () => simulationDialog(current(), detail => change(r => upgrade(r).detail = detail));
   btn('help').onclick = helpDialog;
+  btn('credits').onclick = () => appendCredits(modal('The original Nobody').content);
   tab('shape');
   sync();
   get('loading').hidden = true;

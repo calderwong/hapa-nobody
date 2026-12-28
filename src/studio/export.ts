@@ -1,3 +1,4 @@
+import { appendCredits } from '../credits.ts';
 import { detailedPath, type DetailedViews } from '../identity/detail.ts';
 import { resolve, shotSetup, type DetailOptions, type Recipe } from '../identity/recipe.ts';
 import { LINEUP_FILE, lineupSetup, planLineup, type Lineup } from '../identity/lineup.ts';
@@ -160,4 +161,5 @@ export function helpDialog() {
     ['Save a repeatable result', 'Save recipe stores this identity and the shot settings as JSON. Open recipe restores them. Save before closing the page. Nothing is saved automatically. Export uses your edits even when comparing the original.'],
     ['Credits', 'Adapted from Nobody by Ediz Ege Mercan, © 2026, MIT. The offline preview uses his measured geometry with a separate surface renderer. License and third-party notices are included in this HTML file.'],
   ]) content.append(el('h3', title), el('p', info));
+  appendCredits(content);
 }
