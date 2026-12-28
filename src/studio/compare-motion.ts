@@ -1,6 +1,7 @@
 import { upgrade, original, resolve, parseRecipe, MAX_BYTES, type Recipe } from '../identity/recipe.ts';
 import { NATURAL, motionSeed } from '../identity/motion.ts';
 import { PRESETS, preset } from '../identity/shots.ts';
+import { CURVES_FILE, motionCurves } from '../motion/curves.ts';
 import { studyTake } from '../motion/study.ts';
 import { Player } from '../motion/player.ts';
 import { isCue } from '../motion/behavior.ts';
@@ -43,7 +44,7 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   if (options.saved) people.add(new Option(options.study ? 'Film cast' : 'Saved lineup','saved'));
   people.value = options.saved ? 'saved' : options.generate ? 'cast' : 'pair';
   if (options.generate || options.saved?.ownAges) mode.value = 'own';
-  if (options.study) mode.value = 'idle';
+  if (options.study) mode.value = __STUDIO_ONLY__ ? 'own' : 'idle';
   action.setAttribute('aria-label','Action for comparison');
   actionMenu(action);
   const info = el('p','','subtle'), error = el('p','','error'), clock = el('span','','mono');
@@ -111,6 +112,10 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
   const saveTake = button('Save take', () => {
     if (take) download(jsonBlob(take),'performance.nobody-take.json');
   });
+  const data = button('Motion data',() => {
+    if (take) download(jsonBlob(motionCurves(resolve(members[leadIndex].r),take)),CURVES_FILE);
+  });
+  data.title = 'Export head, eyes, jaw, muscles and breathing at 24 fps as JSON';
   const seek = el('input');
   seek.type = 'range'; seek.min = '0'; seek.step = '1'; seek.id = 'compare-seek';
   seek.setAttribute('aria-label','Comparison frame');
@@ -121,8 +126,17 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
     playing = false; refresh();
     return seek.valueAsNumber;
   });
-  control.append(play,reset,action,cue,marks.element,poses,saveTake,clock);
-  content.append(row,cast.element,grid,seek,control,info,error);
+  control.append(play,reset,action,cue,marks.element,poses,saveTake,data,clock);
+  const byline = el('p',undefined,'study-credit');
+  const credit = (text:string, url:string) => {
+    const a = el('a',text);
+    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  };
+  byline.append('Based on ',credit('Nobody','https://github.com/EddizEge/nobody'),' by ',
+    credit('Ediz Ege Mercan','https://github.com/EddizEge'),'   ·   ',
+    credit('Original film','https://lab.edizegemercan.com/posts/nobody/#film'));
+  content.append(byline,row,cast.element,grid,seek,control,info,error);
 
   function draw(now: number) {
     request = 0;
@@ -162,7 +176,7 @@ export function compareMotion(mesh: Mesh, rig: Rig, lead: Recipe, options: Compa
     const saved = people.value === 'saved' ? options.saved : undefined;
     take = mode.value === 'take' ? loaded :
       mode.value === 'idle' || mode.value === 'acting' ? studyTake(mode.value === 'acting') : undefined;
-    seek.hidden = saveTake.hidden = marks.element.hidden = !take;
+    seek.hidden = saveTake.hidden = data.hidden = marks.element.hidden = !take;
     if (take) seek.max = String(take.seconds * FPS-1);
     cast.element.hidden = !generated;
     const faces = generated ? cast.members() : saved ? saved.members :

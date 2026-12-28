@@ -9,6 +9,7 @@ import { button, el, errorText, modal, show, download, jsonBlob } from './ui.ts'
 import { actionMenu } from './motion-panel.ts';
 import { animatedPng, videoWriter, type Writer } from './film.ts';
 import { transferControl } from './transfer.ts';
+import { CURVES_FILE, motionCurves } from '../motion/curves.ts';
 import { frameMarks, goToPoses } from './pose-dialog.ts';
 import { filename } from './pack.ts';
 
@@ -66,7 +67,9 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
   const marks = frameMarks(1,() => { stop(); return frame; });
   const poses = button('Pose sheet',() => goToPoses(content,mesh,rig,r,take,undefined,marks.selected()));
   poses.id = 'take-poses';
-  buttons.append(save, choose, file, poses, reset);
+  const data = button('Motion data',() => download(jsonBlob(motionCurves(face,take)),CURVES_FILE));
+  data.title = 'Export sampled face, gaze, jaw, head and breathing curves as JSON';
+  buttons.append(save, choose, file, poses, data, reset);
   const lead = el('div');
   lead.append(canvas,playback,marks.element);
   panel.append(details,buttons,info,encode,progress,error);
@@ -125,7 +128,7 @@ export function takeDialog(mesh: Mesh, rig: Rig, r: Recipe, saved?: Take) {
       take = t; redraw();
     } catch (e) { error.textContent = 'Unchanged. ' + errorText(e); }
   };
-  const controls = [bar,play,duration,first,second,format,choose,reset,save,poses];
+  const controls = [bar,play,duration,first,second,format,choose,reset,save,poses,data];
   let cancel = false;
   async function exportClip() {
     if (busy) { cancel = true; return; }

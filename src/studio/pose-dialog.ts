@@ -1,5 +1,6 @@
 import { creditedFiles } from '../credits.ts';
-import { shotSetup, type Recipe } from '../identity/recipe.ts';
+import { CURVES_FILE, motionCurves } from '../motion/curves.ts';
+import { resolve, shotSetup, type Recipe } from '../identity/recipe.ts';
 import { LINEUP_FILE, type Lineup } from '../identity/lineup.ts';
 import { momentLimit, posePlan, TAKE_FILE } from '../motion/poses.ts';
 import { FPS, type Take } from '../motion/take.ts';
@@ -98,6 +99,7 @@ function poseDialog(mesh: Mesh, rig: Rig, r: Recipe, take: Take, group?: Lineup,
       sheet = undefined;
       files.set(group ? LINEUP_FILE : 'identity.nobody.json',jsonBlob(group ?? r));
       files.set(TAKE_FILE,jsonBlob(take));
+      files.set(CURVES_FILE,jsonBlob(motionCurves(resolve(r),take)));
       files.set('manifest.json',jsonBlob(poseManifest(r,plan,group)));
       files.set('setup.nobody-shots.json',jsonBlob(shotSetup(r)));
       progress.value = 0; progress.max = plan.shots.length; progress.hidden = false;

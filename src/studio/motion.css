@@ -34,6 +34,11 @@ dialog.pose-dialog { width:min(1060px,96vw); }
 .live-grid figure { text-align:center; }
 .live-grid .text { margin-top:6px; font-size:12px; color:var(--gold); }
 dialog.compare-motion { width: fit-content; max-width: 96vw; }
+#content .study-credit { font:13px/1.55 system-ui; color:var(--ink); margin:0 0 15px; }
+.study-credit a { color:var(--gold); text-underline-offset:3px; text-decoration:underline; }
+@media(max-width:740px) {
+  #content .study-credit { font-size:12px; margin-bottom:8px; }
+}
 .live-grid { display: grid; grid-template-columns: repeat(var(--members), minmax(0, 1fr)); gap: 10px; margin-block: 18px; }
 .live-grid figure { margin: 0; min-width: 0; width: min(calc(86vw / var(--members)), 43vh, 490px); }
 .live-grid canvas { display: block; width: 100%; aspect-ratio: 4/5; border-radius: 7px; }

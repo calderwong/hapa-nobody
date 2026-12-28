@@ -9,6 +9,7 @@ import { Huylu } from '../src/sayfa/hal.ts';
 import { icYas } from '../src/yas/yas.ts';
 import { ACTIONS, isCue } from '../src/motion/behavior.ts';
 import { Player } from '../src/motion/player.ts';
+import { motionCurves } from '../src/motion/curves.ts';
 import { performancePath, readPerformanceLink } from '../src/motion/launch.ts';
 import { studyCast, studyTake } from '../src/motion/study.ts';
 import { poseManifest } from '../src/studio/pose-print.ts';
@@ -174,6 +175,40 @@ test('a chosen study member and its take travel as bounded settings without name
   const another = studyCast();
   assert.notEqual(cast.members[1].id,another.members[1].id);
   assert.deepEqual(resolve(cast.members[1]),resolve(another.members[1]));
+});
+
+test('plain curves preserve the controller time, units and left/right channels without the source identity', () => {
+  const [a,b] = studyCast().members;
+  const t = studyTake(true);
+  const curves = motionCurves(resolve(a),t);
+  assert.deepEqual(curves,motionCurves(resolve(b),t));
+  assert.equal(curves.frameCount,96);
+  assert.deepEqual(curves.cues.map(c=>c.frame),[24,60]);
+  assert.equal(Object.keys(curves.tracks).length,63);
+  assert(!JSON.stringify(curves).includes(a.id));
+  assert(!('shape' in curves));
+  const actor = new TakePlayer(resolve(b),t);
+  const near = (a,b) => assert(Math.abs(a-b)<=.00000051);
+  for (let i=0; i<curves.frameCount; i++) {
+    const h = actor.sample(i), tr=curves.tracks;
+    near(tr['eye.closure.left'].values[i],h.c.goz.L.kapali);
+    near(tr['eye.closure.right'].values[i],h.c.goz.R.kapali);
+    near(tr['jaw.open'].values[i],h.c.huy.cene);
+    near(tr['head.pitch'].values[i],h.bas[1]);
+    near(tr['muscle.lipCornerPull.left'].values[i],h.c.kas[16]);
+    near(tr['muscle.lipCornerPull.right'].values[i],h.c.kas[17]);
+    near(tr['breath.fill'].values[i],h.nefes.v);
+  }
+  const idle = motionCurves(resolve(a),studyTake(false));
+  assert.equal(idle.cues.length,0);
+  for (const c of Object.values(idle.tracks)) assert(c.values.length===288 && c.values.every(Number.isFinite));
+  assert(Math.max(...idle.tracks['eye.closure.left'].values)>.9);
+  assert.equal(idle.tracks['eye.yaw.left'].unit,'degree');
+  assert.equal(idle.tracks['pupil.radius'].unit,'mm');
+  const anatomy=readFileSync(new URL('../src/fizik/kas.ts',import.meta.url),'utf8');
+  for (const c of Object.values(curves.tracks)) {
+    if (c.source) assert(anatomy.includes("ad: '"+c.source+"', eb: '"+c.actionUnit+"'"));
+  }
 });
 
 test('age interpolation, dial changes and repeated tuning are local to one actor', () => {

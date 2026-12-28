@@ -18,7 +18,8 @@ reusable timing and silent animation. Use **Pose sheet** for matching expression
 references across the cast. Studio runs on the CPU.
 Open the detailed WebGPU simulation only when you need it. There, **Motion → Load take**
 applies the same performance to the physical face. **Detailed poses ZIP** renders
-multi-sample PNGs at exact frames. **Export WebM** records the whole take. From
+multi-sample PNGs at exact frames. **Motion data** exports 63 named movement
+tracks at 24 fps for use with other rigs. **Export WebM** records the whole take. From
 a Studio pose sheet, **Send to simulation** transfers one actor and the chosen frames.
 
 This fork starts with one measured fictional head. It retains the original facial structure,

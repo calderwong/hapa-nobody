@@ -12,7 +12,7 @@ Both pages work offline after the build. There is no generation service, account
 
 Press **Watch four faces**. At age 38, the original, Ari, Mika and Jules run the same 12-second idle. Watch the slight changes of gaze, blink timing and breath. In the first menu switch to **Laugh & brow raise · 4 s**. Drag the timeline to compare the blink around frame 22 and the open mouth around frame 37. **Save take** keeps the movement. **Save lineup** keeps the four editable recipes with their independent idle settings. Switch to **Individual performances** to see them. **Edit** opens one face in Studio.
 
-These examples are generated from ordinary settings. You can apply the two example takes to any other cast in **Side by side**. For a direct comparison link, open `studio.html#study`. The optional `npm run build:standalone` builds `dist/standalone/studio.html` for a one-file host. It begins in this comparison and hides launches of the separate WebGPU page.
+These examples are generated from ordinary settings. You can apply the two example takes to any other cast in **Side by side**. For a direct comparison link, open `studio.html#study`. The optional `npm run build:standalone` builds `dist/standalone/studio.html` for a one-file host. It opens on the same four faces with individual performances running. The separate WebGPU launcher is omitted.
 
 ## First run
 
@@ -99,6 +99,31 @@ In **Record a take** or a timed comparison, drag the timeline and choose **Mark 
 **Find expressions** samples the actual head, eyes, jaw, breathing and muscle movement. It selects four distinct moments including the initial frame and reserves a response for each cue. **Even spacing** distributes the frames through the clip. For exact choices, enter zero-based frame numbers separated by commas and press **Render frames**. Use up to eight for one person or five per row for a cast. Frame 24 is one second into the clip. A four-second take ends at 95.
 
 **Save poses ZIP** includes the identity or lineup, take, camera setup, captioned sheet, individual PNGs and a manifest mapping each image to its frame. For the same sheet again, keep the same version and use the frame numbers recorded under `moments`.
+
+### Use the movements in another rig
+
+Choose **Motion data** in a take or timed comparison. A pose pack also includes `motion-curves.json`. A take is short and replays in Nobody. Curves carry the evaluated controller outputs for another application to read. Both omit the face label, proportions, reference pixels, fingerprints and record IDs. Keep the recipe separately if you want the same character.
+
+The schema is `hapa-nobody/motion-curves@1`. Index each track’s `values` by zero-based frame. Its time is `frame / fps` in seconds. The first sample is the same frame zero shown by the take player. Each of the 63 tracks declares a unit. Values are rounded to six decimal places. `cues` holds the scheduled action onsets. The tracks include the body’s response and spontaneous movements between those cues.
+
+| Tracks | Reading |
+| --- | --- |
+| `head.yaw`, `head.pitch`, `head.roll`, `head.x`, `head.y`, `head.z` | Degrees and millimetres relative to rest. +X is the person’s left, +Y up, +Z forward. For the original rotation convention see `src/studio/rig.ts`. |
+| `eye.closure.left`, `eye.closure.right` | Zero open, one shut. Sides are anatomical. Eye yaw and pitch are head-local degrees. Individual lid displacements and pupil radius use millimetres. |
+| `jaw.open`, `jaw.left`, `mouth.pressure`, `tongue.retract`, `throat.swallow` | Jaw angle in degrees, lateral travel in millimetres, and fractional controls. |
+| `muscle.lipCornerPull.left` and 33 other muscle tracks | Drives before tissue simulation, with the Turkish source name and the action-unit number used in the original. Two separate brow drives share AU4. Scale these to match your own rig. |
+| `breath.fill`, `breath.flow`, `chest.lift`, `shoulder.lift.left`, `shoulder.lift.right` | Relative fullness, flow per second, chest and shoulder displacement in millimetres. A sigh can push fullness above one. |
+
+For example, read a frame in a JavaScript tool with the following code.
+
+```js
+const frame = 37
+const timeSeconds = frame / clip.fps
+const leftBlink = clip.tracks['eye.closure.left'].values[frame]
+const jawRadians = clip.tracks['jaw.open'].values[frame] * Math.PI / 180
+```
+
+The file contains performance signals. Each target rig needs its own mapping. It contains no vertex cache or freehand touch recording. Use **Save take** for a file you can load back into Studio.
 
 ### Send a take to the detailed face
 
@@ -200,6 +225,7 @@ Input images stay in the local marking session. Closing it releases the canvases
 | `*.nobody-take.json` | `hapa-nobody/take@1` with fixed behavior seed, age, two optional native actions, dials and length. No source or subject measurements. |
 | `setup.nobody-shots.json` | `hapa-nobody/shots@1` with view and sheet settings only. |
 | `lineup.nobody.json` | `hapa-nobody/lineup@1` ordered recipes and age/pose choices. Repeated IDs can represent different revisions. |
+| `motion-curves.json` | Timed pose exports include 63 named controller tracks for retargeting. See [Use the movements in another rig](#use-the-movements-in-another-rig). |
 | `credits.md` | Each ZIP and command-line export includes Ediz Ege Mercan’s links, all upstream credits, the MIT license and third-party notices. |
 | `manifest.json` | A list of resolved frames and their positions in the sheet for Studio. Pose sheets use `hapa-nobody/pose-sheet@1` and store exact moments at 24 fps. Detailed captures use `hapa-nobody/detail@2` with an embedded replay recipe. |
 

@@ -1,5 +1,6 @@
 import { creditedFiles } from '../credits.ts';
 import type { PerformanceLink } from '../motion/launch.ts';
+import { CURVES_FILE, motionCurves } from '../motion/curves.ts';
 import { detailedPoses, TAKE_FILE } from '../motion/poses.ts';
 import { poseManifest } from '../studio/pose-print.ts';
 import { jsonBlob } from '../studio/ui.ts';
@@ -143,6 +144,7 @@ export function captureControl(command: Command, person: Identity, config?: Deta
     files.set('identity.nobody.json',jsonBlob(replay));
     files.set('setup.nobody-shots.json',jsonBlob(setup));
     files.set(TAKE_FILE,jsonBlob(take));
+    files.set(CURVES_FILE,jsonBlob(motionCurves(person,take)));
     files.set('manifest.json',jsonBlob({ ...poseManifest(replay,layout), renderer:'WebGPU',
       samples:config.samples, replay }));
     message.textContent = 'Packing detailed poses…';
